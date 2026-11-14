@@ -131,7 +131,9 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
               }
               toast.success(`${product.name} added to cart`);
             }}
-            aria-label={sized ? `Choose a size for ${product.name}` : `Quick add ${product.name} to cart`}
+            aria-label={
+              sized ? `Choose a size for ${product.name}` : `Quick add ${product.name} to cart`
+            }
             className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft transition-all duration-200 hover:scale-110 hover:shadow-glow active:scale-95 sm:size-10"
           >
             <Plus className="size-3.5 sm:size-5" strokeWidth={2.5} />

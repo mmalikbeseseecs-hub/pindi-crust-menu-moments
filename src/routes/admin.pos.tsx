@@ -127,9 +127,7 @@ function PosPage() {
 
   const updateQty = (key: string, delta: number) => {
     setCart((prev) =>
-      prev
-        .map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l))
-        .filter((l) => l.qty > 0),
+      prev.map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l)).filter((l) => l.qty > 0),
     );
   };
 
@@ -284,10 +282,7 @@ function PosPage() {
                 </p>
               )}
               {cart.map((l) => (
-                <div
-                  key={l.key}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
-                >
+                <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold">{lineName(l)}</p>
                     <p className="text-[11px] text-muted-foreground">{formatPKR(linePrice(l))}</p>
@@ -317,7 +312,7 @@ function PosPage() {
                       variant="ghost"
                       className="size-7 text-destructive"
                       aria-label={`Remove ${l.product.name}`}
-                      onClick={() => removeLine(l.product.id)}
+                      onClick={() => removeLine(l.key)}
                     >
                       <Trash2 className="size-3.5" />
                     </Button>
