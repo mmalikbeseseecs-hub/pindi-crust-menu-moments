@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { Flame, Heart, Plus, Star } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import type { Product } from "@/lib/types";
 import { useCart } from "@/store/cart";
 import { usePrefs } from "@/store/prefs";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { startingPrice } from "@/lib/sizes";
 
 const badgeLabel: Record<string, string> = {
   bestseller: "Best Seller",
@@ -32,6 +33,8 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
   const faved = hydrated && favorites.includes(product.id);
   const primary = product.badges[0];
   const reduced = prefersReducedMotion();
+  const navigate = useNavigate();
+  const sized = product.sizes.length > 0;
 
   return (
     <motion.article
@@ -115,15 +118,20 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
               </p>
             )}
             <p className="font-display truncate text-sm font-bold text-primary sm:text-xl">
-              {formatPKR(product.price)}
+              {sized && <span className="text-[10px] font-semibold sm:text-xs">From </span>}
+              {formatPKR(startingPrice(product))}
             </p>
           </div>
           <button
             onClick={() => {
-              add(product);
+              // Items with sizes open the item page so the customer can pick one.
+              if (sized || !add(product)) {
+                navigate({ to: "/product/$slug", params: { slug: product.slug } });
+                return;
+              }
               toast.success(`${product.name} added to cart`);
             }}
-            aria-label={`Quick add ${product.name} to cart`}
+            aria-label={sized ? `Choose a size for ${product.name}` : `Quick add ${product.name} to cart`}
             className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft transition-all duration-200 hover:scale-110 hover:shadow-glow active:scale-95 sm:size-10"
           >
             <Plus className="size-3.5 sm:size-5" strokeWidth={2.5} />
