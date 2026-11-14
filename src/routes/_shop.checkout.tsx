@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -60,7 +60,11 @@ const checkoutSchema = z
       });
     }
     if (data.payment !== "cod" && !data.paymentAccountName?.trim()) {
-      ctx.addIssue({ code: "custom", path: ["paymentAccountName"], message: "Online account name or username is required" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentAccountName"],
+        message: "Online account name or username is required",
+      });
     }
   });
 
@@ -91,11 +95,25 @@ function CheckoutPage() {
   const { storeInfo, pricing, payments, brand } = useSiteSettings();
   const activePromo = brand.promotionsEnabled ? promo : null;
   // Only methods the admin has switched on (all of them until payments are first saved).
-  const methods = [
-    { id: "cod", label: "Cash on Delivery", icon: Banknote, on: payments?.codEnabled ?? true },
-    { id: "easypaisa", label: "EasyPaisa", icon: Smartphone, on: payments?.easypaisaEnabled ?? true },
-    { id: "jazzcash", label: "JazzCash", icon: Smartphone, on: payments?.jazzcashEnabled ?? true },
-  ].filter((m) => m.on);
+  const methods = useMemo(
+    () =>
+      [
+        { id: "cod", label: "Cash on Delivery", icon: Banknote, on: payments?.codEnabled ?? true },
+        {
+          id: "easypaisa",
+          label: "EasyPaisa",
+          icon: Smartphone,
+          on: payments?.easypaisaEnabled ?? true,
+        },
+        {
+          id: "jazzcash",
+          label: "JazzCash",
+          icon: Smartphone,
+          on: payments?.jazzcashEnabled ?? true,
+        },
+      ].filter((m) => m.on),
+    [payments],
+  );
 
   // Saved addresses and the phone number belong to a signed-in account. Guests just type them in.
   const { data: addresses = [] } = useQuery({
@@ -431,13 +449,19 @@ function CheckoutPage() {
                         </FormItem>
                       )}
                     />
-                    <FormField control={form.control} name="paymentAccountName" render={({ field }) => (
-                      <FormItem className="mt-4">
-                        <FormLabel>Online account name or username</FormLabel>
-                        <FormControl><Input placeholder="Name on the account used to pay" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
+                    <FormField
+                      control={form.control}
+                      name="paymentAccountName"
+                      render={({ field }) => (
+                        <FormItem className="mt-4">
+                          <FormLabel>Online account name or username</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Name on the account used to pay" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>
