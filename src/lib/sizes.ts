@@ -9,7 +9,6 @@ import type { Product, ProductSize } from "./types";
  * before anything is sent.
  */
 
-export const MAX_SIZES = 30;
 
 /** Reads the `sizes` column into typed sizes, dropping anything malformed. */
 export function parseSizes(raw: unknown): ProductSize[] {
@@ -29,7 +28,6 @@ export function hasSizes(p: Pick<Product, "sizes">): boolean {
 
 /** Same checks the database runs when an item is saved. Returns a message, or null when valid. */
 export function sizesError(sizes: { name: string; price: number | string }[]): string | null {
-  if (sizes.length > MAX_SIZES) return `A menu item can have at most ${MAX_SIZES} sizes.`;
   const seen = new Set<string>();
   for (const s of sizes) {
     const name = s.name.trim();

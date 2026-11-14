@@ -100,7 +100,14 @@ function OrdersPage() {
         const current = activeAddOns.get(a.id);
         return current ? [{ id: current.id, name: current.name, price: current.price }] : [];
       });
-      add(product, item.qty, chosen);
+      // Same size as last time (matched by name); skip if that size was removed.
+      const size = item.size
+        ? product.sizes.find((sz) => sz.name.toLowerCase() === item.size!.toLowerCase())
+        : undefined;
+      if (!add(product, item.qty, chosen, size)) {
+        skipped += 1;
+        return;
+      }
       added += 1;
     });
     if (added === 0) toast.error("None of these items are on the menu right now");

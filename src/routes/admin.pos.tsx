@@ -28,8 +28,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { errorMessage, fetchCategories, fetchProducts, placeOrder } from "@/lib/api";
 import { formatPKR } from "@/lib/format";
-import { storeInfo } from "@/lib/store-config";
-import type { Product } from "@/lib/types";
+import { useStoreInfo } from "@/lib/site-settings";
+import type { Product, ProductSize } from "@/lib/types";
 import { useAuth } from "@/store/auth";
 
 export const Route = createFileRoute("/admin/pos")({
@@ -48,7 +48,12 @@ export const Route = createFileRoute("/admin/pos")({
   component: PosPage,
 });
 
-type CartLine = { product: Product; qty: number };
+type CartLine = { key: string; product: Product; size?: ProductSize | undefined; qty: number };
+
+const lineKey = (p: Product, size?: ProductSize) => `${p.id}:${size?.id ?? ""}`;
+const linePrice = (l: Pick<CartLine, "product" | "size">) => l.size?.price ?? l.product.price;
+const lineName = (l: Pick<CartLine, "product" | "size">) =>
+  l.size ? `${l.product.name} (${l.size.name})` : l.product.name;
 type PosPayment = "cash" | "easypaisa" | "jazzcash";
 
 /** The POS says "cash"; the database's payment enum calls it "cod". */
@@ -71,6 +76,8 @@ function PosPage() {
   const role = useAuth((s) => s.role);
   const canDiscount = role === "admin" || role === "developer";
   const queryClient = useQueryClient();
+  const storeInfo = useStoreInfo();
+  const [sizeFor, setSizeFor] = useState<Product | null>(null);
 
   const {
     data: products = [],
@@ -102,28 +109,32 @@ function PosPage() {
     });
   }, [products, category, query]);
 
-  const addToCart = (p: Product) => {
+  const addToCart = (p: Product, size?: ProductSize) => {
+    // Items with sizes ask which size first.
+    if (p.sizes.length > 0 && !size) {
+      setSizeFor(p);
+      return;
+    }
+    const key = lineKey(p, size);
     setCart((prev) => {
-      const existing = prev.find((l) => l.product.id === p.id);
+      const existing = prev.find((l) => l.key === key);
       if (existing) {
-        return prev.map((l) => (l.product.id === p.id ? { ...l, qty: l.qty + 1 } : l));
+        return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
       }
-      return [...prev, { product: p, qty: 1 }];
+      return [...prev, { key, product: p, size, qty: 1 }];
     });
   };
 
-  const updateQty = (id: string, delta: number) => {
+  const updateQty = (key: string, delta: number) => {
     setCart((prev) =>
-      prev
-        .map((l) => (l.product.id === id ? { ...l, qty: l.qty + delta } : l))
-        .filter((l) => l.qty > 0),
+      prev.map((l) => (l.key === key ? { ...l, qty: l.qty + delta } : l)).filter((l) => l.qty > 0),
     );
   };
 
-  const removeLine = (id: string) => setCart((prev) => prev.filter((l) => l.product.id !== id));
+  const removeLine = (key: string) => setCart((prev) => prev.filter((l) => l.key !== key));
 
   // Preview only: the database recalculates from live prices when the sale is charged.
-  const subtotal = cart.reduce((sum, l) => sum + l.product.price * l.qty, 0);
+  const subtotal = cart.reduce((sum, l) => sum + linePrice(l) * l.qty, 0);
   const discount = discountOn ? Math.round((subtotal * MANUAL_DISCOUNT_PERCENT) / 100) : 0;
   const total = Math.max(subtotal - discount, 0);
 
@@ -147,7 +158,12 @@ function PosPage() {
         payment: paymentToDb[payment],
         source: "pos",
         manualDiscountPercent: discountOn ? MANUAL_DISCOUNT_PERCENT : 0,
-        lines: cart.map((l) => ({ productId: l.product.id, qty: l.qty, addOnIds: [] })),
+        lines: cart.map((l) => ({
+          productId: l.product.id,
+          qty: l.qty,
+          addOnIds: [],
+          sizeId: l.size?.id,
+        })),
       });
       setSale({
         orderNumber: placed.orderNumber,
@@ -241,7 +257,10 @@ function PosPage() {
                   <span className="aspect-square w-full rounded-xl bg-muted" />
                 )}
                 <p className="w-full truncate text-xs font-bold">{p.name}</p>
-                <p className="text-[11px] font-semibold text-primary">{formatPKR(p.price)}</p>
+                <p className="text-[11px] font-semibold text-primary">
+                  {p.sizes.length > 0 && "From "}
+                  {formatPKR(p.price)}
+                </p>
               </button>
             ))}
           </div>
@@ -263,15 +282,10 @@ function PosPage() {
                 </p>
               )}
               {cart.map((l) => (
-                <div
-                  key={l.product.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"
-                >
+                <div key={l.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold">{l.product.name}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {formatPKR(l.product.price)}
-                    </p>
+                    <p className="truncate text-xs font-semibold">{lineName(l)}</p>
+                    <p className="text-[11px] text-muted-foreground">{formatPKR(linePrice(l))}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
@@ -279,7 +293,7 @@ function PosPage() {
                       variant="outline"
                       className="size-7"
                       aria-label={`Decrease ${l.product.name}`}
-                      onClick={() => updateQty(l.product.id, -1)}
+                      onClick={() => updateQty(l.key, -1)}
                     >
                       <Minus className="size-3" />
                     </Button>
@@ -289,7 +303,7 @@ function PosPage() {
                       variant="outline"
                       className="size-7"
                       aria-label={`Increase ${l.product.name}`}
-                      onClick={() => updateQty(l.product.id, 1)}
+                      onClick={() => updateQty(l.key, 1)}
                     >
                       <Plus className="size-3" />
                     </Button>
@@ -298,7 +312,7 @@ function PosPage() {
                       variant="ghost"
                       className="size-7 text-destructive"
                       aria-label={`Remove ${l.product.name}`}
-                      onClick={() => removeLine(l.product.id)}
+                      onClick={() => removeLine(l.key)}
                     >
                       <Trash2 className="size-3.5" />
                     </Button>
@@ -373,6 +387,30 @@ function PosPage() {
         </div>
       </div>
 
+      <Dialog open={!!sizeFor} onOpenChange={(v) => !v && setSizeFor(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{sizeFor?.name} — choose a size</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2">
+            {sizeFor?.sizes.map((sz) => (
+              <Button
+                key={sz.id}
+                variant="outline"
+                className="h-auto flex-col items-start gap-0.5 py-3"
+                onClick={() => {
+                  addToCart(sizeFor, sz);
+                  setSizeFor(null);
+                }}
+              >
+                <span className="text-sm font-bold">{sz.name}</span>
+                <span className="text-xs text-primary">{formatPKR(sz.price)}</span>
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog
         open={!!sale}
         onOpenChange={(v) => {
@@ -398,11 +436,11 @@ function PosPage() {
               <p>Payment: {sale.payment}</p>
               <div className="my-2 border-t border-dashed border-border" />
               {sale.lines.map((l) => (
-                <div key={l.product.id} className="flex justify-between">
+                <div key={l.key} className="flex justify-between gap-2">
                   <span>
-                    {l.qty}× {l.product.name}
+                    {l.qty}× {lineName(l)}
                   </span>
-                  <span>{formatPKR(l.product.price * l.qty)}</span>
+                  <span>{formatPKR(linePrice(l) * l.qty)}</span>
                 </div>
               ))}
               <div className="my-2 border-t border-dashed border-border" />

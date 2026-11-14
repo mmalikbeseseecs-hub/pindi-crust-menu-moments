@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/form";
 import { cartSubtotal, useCart } from "@/store/cart";
 import { formatPKR } from "@/lib/format";
-import { DELIVERY_FEE, computeTotals, taxLabel } from "@/lib/pricing";
-import { storeInfo } from "@/lib/store-config";
+import { computeTotals, taxLabel } from "@/lib/pricing";
+import { useSiteSettings } from "@/lib/site-settings";
 import { cartToOrderLines, errorMessage, fetchSavedAddresses, placeOrder } from "@/lib/api";
 import { fetchMyProfile } from "@/lib/auth-api";
 import { useAuth } from "@/store/auth";
@@ -60,7 +60,11 @@ const checkoutSchema = z
       });
     }
     if (data.payment !== "cod" && !data.paymentAccountName?.trim()) {
-      ctx.addIssue({ code: "custom", path: ["paymentAccountName"], message: "Online account name or username is required" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentAccountName"],
+        message: "Online account name or username is required",
+      });
     }
   });
 
@@ -88,6 +92,28 @@ function CheckoutPage() {
   const navigate = Route.useNavigate();
   const userId = useAuth((s) => s.userId);
   const accountName = useAuth((s) => s.name);
+  const { storeInfo, pricing, payments, brand } = useSiteSettings();
+  const activePromo = brand.promotionsEnabled ? promo : null;
+  // Only methods the admin has switched on (all of them until payments are first saved).
+  const methods = useMemo(
+    () =>
+      [
+        { id: "cod", label: "Cash on Delivery", icon: Banknote, on: payments?.codEnabled ?? true },
+        {
+          id: "easypaisa",
+          label: "EasyPaisa",
+          icon: Smartphone,
+          on: payments?.easypaisaEnabled ?? true,
+        },
+        {
+          id: "jazzcash",
+          label: "JazzCash",
+          icon: Smartphone,
+          on: payments?.jazzcashEnabled ?? true,
+        },
+      ].filter((m) => m.on),
+    [payments],
+  );
 
   // Saved addresses and the phone number belong to a signed-in account. Guests just type them in.
   const { data: addresses = [] } = useQuery({
@@ -138,7 +164,32 @@ function CheckoutPage() {
   const addressId = form.watch("addressId");
 
   // Preview only. The database recalculates everything when the order is placed.
-  const { subtotal, discount, tax, deliveryFee, total } = computeTotals(cartSubtotal(lines), promo);
+  const { subtotal, discount, tax, deliveryFee, total } = computeTotals(
+    cartSubtotal(lines),
+    activePromo,
+    "online",
+    pricing,
+  );
+
+  // If the default (cash) is switched off, start on the first method that is available.
+  useEffect(() => {
+    const first = methods[0];
+    if (first && !methods.some((m) => m.id === form.getValues("payment"))) {
+      form.setValue("payment", first.id as CheckoutForm["payment"]);
+    }
+  }, [methods, form]);
+  const wallet =
+    payment === "easypaisa"
+      ? {
+          number: storeInfo.merchantEasypaisa,
+          title: payments?.easypaisaAccountTitle ?? "",
+          qr: payments?.easypaisaQrUrl ?? "",
+        }
+      : {
+          number: storeInfo.merchantJazzcash,
+          title: payments?.jazzcashAccountTitle ?? "",
+          qr: payments?.jazzcashQrUrl ?? "",
+        };
 
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
@@ -162,7 +213,7 @@ function CheckoutPage() {
         transactionId: values.payment === "cod" ? undefined : values.transactionId,
         paymentAccountName: values.payment === "cod" ? undefined : values.paymentAccountName,
         idempotencyKey: idempotencyKey.current,
-        promoCode: promo?.code ?? null,
+        promoCode: activePromo?.code ?? null,
         lines: cartToOrderLines(lines),
       });
       clear();
@@ -331,11 +382,12 @@ function CheckoutPage() {
                         onValueChange={field.onChange}
                         className="gap-2"
                       >
-                        {[
-                          { id: "cod", label: "Cash on Delivery", icon: Banknote },
-                          { id: "easypaisa", label: "EasyPaisa", icon: Smartphone },
-                          { id: "jazzcash", label: "JazzCash", icon: Smartphone },
-                        ].map((m) => (
+                        {methods.length === 0 && (
+                          <p className="text-sm text-muted-foreground">
+                            Online ordering payment methods are switched off right now.
+                          </p>
+                        )}
+                        {methods.map((m) => (
                           <Label
                             key={m.id}
                             htmlFor={m.id}
@@ -365,12 +417,23 @@ function CheckoutPage() {
                         Send payment to {payment === "easypaisa" ? "EasyPaisa" : "JazzCash"}
                       </p>
                       <p className="mt-1 font-display text-lg font-bold">
-                        {(payment === "easypaisa"
-                          ? storeInfo.merchantEasypaisa
-                          : storeInfo.merchantJazzcash) ?? "Merchant number not configured"}
+                        {wallet.number ?? "Merchant number not configured"}
                       </p>
-                      <p className="mt-2 text-[11px] text-muted-foreground">
-                        Send payment manually, then enter your transaction ID and account name. Payment remains pending until the admin verifies it.
+                      {wallet.title && (
+                        <p className="text-xs font-semibold text-foreground/80">
+                          Account title: {wallet.title}
+                        </p>
+                      )}
+                      {wallet.qr && (
+                        <img
+                          src={wallet.qr}
+                          alt={`${payment === "easypaisa" ? "EasyPaisa" : "JazzCash"} QR code`}
+                          className="mt-3 size-40 rounded-xl border border-border bg-card object-contain p-2"
+                        />
+                      )}
+                      <p className="mt-2 text-[11px] text-pretty text-muted-foreground">
+                        {payments?.instructions.trim() ||
+                          "Send payment manually, then enter your transaction ID and account name. Payment remains pending until the admin verifies it."}
                       </p>
                     </div>
                     <FormField
@@ -386,13 +449,19 @@ function CheckoutPage() {
                         </FormItem>
                       )}
                     />
-                    <FormField control={form.control} name="paymentAccountName" render={({ field }) => (
-                      <FormItem className="mt-4">
-                        <FormLabel>Online account name or username</FormLabel>
-                        <FormControl><Input placeholder="Name on the account used to pay" {...field} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
+                    <FormField
+                      control={form.control}
+                      name="paymentAccountName"
+                      render={({ field }) => (
+                        <FormItem className="mt-4">
+                          <FormLabel>Online account name or username</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Name on the account used to pay" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -411,6 +480,7 @@ function CheckoutPage() {
                   >
                     <span className="min-w-0 truncate text-muted-foreground">
                       {l.qty} × {l.name}
+                      {l.size ? ` (${l.size.name})` : ""}
                     </span>
                     <span className="shrink-0 font-semibold">{formatPKR(l.unitPrice * l.qty)}</span>
                   </li>
@@ -430,11 +500,11 @@ function CheckoutPage() {
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Delivery Fee</dt>
                   <dd className="font-semibold">
-                    {DELIVERY_FEE === null ? "Not configured" : formatPKR(deliveryFee)}
+                    {pricing.deliveryFee === null ? "Not configured" : formatPKR(deliveryFee)}
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-muted-foreground">{taxLabel()}</dt>
+                  <dt className="text-muted-foreground">{taxLabel(pricing.taxRate)}</dt>
                   <dd className="font-semibold">{formatPKR(tax)}</dd>
                 </div>
                 <div className="flex justify-between border-t border-border pt-2 font-bold">

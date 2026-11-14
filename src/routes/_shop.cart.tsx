@@ -8,9 +8,9 @@ import { EmptyState } from "@/components/shared/Primitives";
 import { QuantityStepper } from "@/components/customer/QuantityStepper";
 import { cartSubtotal, useCart } from "@/store/cart";
 import { formatPKR } from "@/lib/format";
-import { DELIVERY_FEE, computeTotals, promoLabel, taxLabel } from "@/lib/pricing";
+import { computeTotals, promoLabel, taxLabel } from "@/lib/pricing";
+import { useSiteSettings } from "@/lib/site-settings";
 import { errorMessage, validatePromoCode } from "@/lib/api";
-import { useThemeStore } from "@/store/theme";
 import { useHydrated } from "@/hooks/use-hydrated";
 
 export const Route = createFileRoute("/_shop/cart")({
@@ -37,13 +37,19 @@ function CartPage() {
   const remove = useCart((s) => s.remove);
   const setPromo = useCart((s) => s.setPromo);
   const clearPromo = useCart((s) => s.clearPromo);
-  const promotionsEnabled = useThemeStore((s) => s.promotionsEnabled);
+  const { brand, pricing } = useSiteSettings();
+  const promotionsEnabled = brand.promotionsEnabled;
   const [code, setCode] = useState("");
   const [applying, setApplying] = useState(false);
 
   if (!hydrated) return <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6" />;
 
-  const { subtotal, discount, tax, deliveryFee, total } = computeTotals(cartSubtotal(lines), promo);
+  const { subtotal, discount, tax, deliveryFee, total } = computeTotals(
+    cartSubtotal(lines),
+    promotionsEnabled ? promo : null,
+    "online",
+    pricing,
+  );
 
   async function handleApply() {
     if (!code.trim() || applying) return;
@@ -102,6 +108,11 @@ function CartPage() {
               />
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold sm:text-base">{l.name}</p>
+                {l.size && (
+                  <p className="mt-0.5 text-xs font-semibold text-foreground/80">
+                    Size: {l.size.name}
+                  </p>
+                )}
                 {l.addOns.length > 0 && (
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
                     {l.addOns.map((a) => a.name).join(", ")}
@@ -179,13 +190,25 @@ function CartPage() {
               )}
               <Row
                 label="Delivery Fee"
-                value={DELIVERY_FEE === null ? "Not configured" : formatPKR(deliveryFee)}
+                value={pricing.deliveryFee === null ? "Not configured" : formatPKR(deliveryFee)}
               />
-              <Row label={taxLabel()} value={formatPKR(tax)} />
+              <Row label={taxLabel(pricing.taxRate)} value={formatPKR(tax)} />
               <div className="border-t border-border pt-2">
                 <Row label="Total" value={formatPKR(total)} bold />
               </div>
             </dl>
+            {pricing.freeDeliveryAbove !== null && pricing.deliveryFee !== null && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                {subtotal >= pricing.freeDeliveryAbove
+                  ? "You've unlocked free delivery."
+                  : `Free delivery on orders of ${formatPKR(pricing.freeDeliveryAbove)} or more.`}
+              </p>
+            )}
+            {pricing.minOrder !== null && subtotal < pricing.minOrder && (
+              <p className="mt-2 text-xs font-semibold text-destructive">
+                Minimum order is {formatPKR(pricing.minOrder)}.
+              </p>
+            )}
             <Button asChild size="lg" variant="hero" className="mt-4 hidden w-full sm:flex">
               <Link to="/checkout">
                 Proceed to Checkout <ArrowRight />

@@ -16,6 +16,8 @@ import { BackendNotice } from "@/components/shared/BackendNotice";
 import { isBackendNotConfigured } from "@/lib/supabaseClient";
 import { fetchAddOns, fetchProductBySlug, fetchProductReviews, fetchProducts } from "@/lib/api";
 import { useCart } from "@/store/cart";
+import { SizePicker } from "@/components/customer/SizePicker";
+import { findSize, startingPrice } from "@/lib/sizes";
 
 const badgeLabel: Record<string, string> = {
   bestseller: "Best Seller",
@@ -86,6 +88,11 @@ function ProductDetailPage() {
   const [activeImg, setActiveImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [sizeId, setSizeId] = useState<string | null>(
+    product.sizes.length === 1 ? (product.sizes[0]?.id ?? null) : null,
+  );
+  const [sizeError, setSizeError] = useState(false);
+  const size = findSize(product, sizeId);
 
   const { data: allAddOns = [] } = useQuery({ queryKey: ["add_ons"], queryFn: fetchAddOns });
   const { data: allProducts = [] } = useQuery({ queryKey: ["products"], queryFn: fetchProducts });
@@ -108,20 +115,27 @@ function ProductDetailPage() {
     .filter((p) => p.category === product.category && p.id !== product.id)
     .slice(0, 3);
 
-  const unitPrice = product.price + chosenAddOns.reduce((s, a) => s + a.price, 0);
+  const unitPrice =
+    (size?.price ?? startingPrice(product)) + chosenAddOns.reduce((s, a) => s + a.price, 0);
 
-  function handleAdd() {
-    add(
+  function handleAdd(): boolean {
+    const added = add(
       product,
       qty,
       chosenAddOns.map((a) => ({ id: a.id, name: a.name, price: a.price })),
+      size,
     );
-    toast.success(`${product.name} added to cart`);
+    if (!added) {
+      setSizeError(true);
+      toast.error("Please choose a size first");
+      return false;
+    }
+    toast.success(`${product.name}${size ? ` (${size.name})` : ""} added to cart`);
+    return true;
   }
 
   function handleBuyNow() {
-    handleAdd();
-    navigate({ to: "/checkout" });
+    if (handleAdd()) navigate({ to: "/checkout" });
   }
 
   return (
@@ -202,9 +216,21 @@ function ProductDetailPage() {
               </span>
             )}
             <span className="font-display text-2xl font-bold text-primary sm:text-3xl">
+              {product.sizes.length > 0 && !size && "From "}
               {formatPKR(unitPrice)}
             </span>
           </div>
+
+          <SizePicker
+            className="mt-5"
+            sizes={product.sizes}
+            value={sizeId}
+            onChange={(id) => {
+              setSizeId(id);
+              setSizeError(false);
+            }}
+            showError={sizeError}
+          />
 
           <p className="mt-5 text-sm leading-relaxed text-pretty">{product.description}</p>
 
