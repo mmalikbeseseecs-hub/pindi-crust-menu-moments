@@ -322,15 +322,18 @@ function HomePage() {
                 )}
               </ul>
             </div>
-            {stores.length > 0 && storeInfo.address && (
-              <div className="overflow-hidden rounded-3xl border border-border shadow-soft">
-                <iframe
-                  title="Pindi Crust store locations map"
-                  src="https://www.openstreetmap.org/export/embed.html?bbox=72.98%2C33.52%2C73.16%2C33.66&layer=mapnik"
-                  className="h-80 w-full lg:h-[26rem]"
-                  loading="lazy"
-                />
-              </div>
+            {storeInfo.mapsUrl && (
+              <a
+                href={storeInfo.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid h-48 place-items-center rounded-3xl border border-border bg-surface-container text-center shadow-soft transition-colors hover:border-primary/40"
+              >
+                <span className="flex flex-col items-center gap-2 text-sm font-semibold text-primary">
+                  <MapPin className="size-8" strokeWidth={1.5} />
+                  Open our location in Google Maps
+                </span>
+              </a>
             )}
           </div>
         </section>
