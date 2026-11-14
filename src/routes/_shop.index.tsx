@@ -23,35 +23,36 @@ import { HomeAdvertisement } from "@/components/customer/HomeAdvertisement";
 import { SectionHeading } from "@/components/shared/Primitives";
 import { ProductCard } from "@/components/customer/ProductCard";
 import { images } from "@/lib/images";
-import { stores, storeInfo } from "@/lib/store-config";
 import { fetchApprovedReviews, fetchCategories, fetchOffers, fetchProducts } from "@/lib/api";
-import { useThemeStore } from "@/store/theme";
+import type { SiteSettingsData } from "@/lib/api";
+import { resolveBrand, useSiteSettings, type HomeSectionId } from "@/lib/site-settings";
+import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/_shop/")({
-  head: () => ({
-    meta: [
-      { title: "PINDI CRUST — Artisanal Wood-Fired Pizza in Rawalpindi" },
-      {
-        name: "description",
-        content:
-          "Slow-fermented dough, wood-fired at 480°C. Order signature pizzas, burgers and dolci from Pindi Crust with live delivery tracking.",
-      },
-      { property: "og:title", content: "PINDI CRUST — Artisanal Crust, Pure Happiness" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      {
-        property: "og:description",
-        content: "Premium wood-fired pizza delivered hot across Rawalpindi & Islamabad.",
-      },
-    ],
-  }),
+  head: ({ matches }) => {
+    // SEO title/description published from Admin → Settings → Brand (root loader).
+    const root = matches.find((m) => m.routeId === "__root__")?.loaderData as
+      | { siteSettings?: SiteSettingsData | null }
+      | undefined;
+    const brand = resolveBrand(root?.siteSettings?.brand);
+    return {
+      meta: [
+        { title: brand.seoTitle },
+        { name: "description", content: brand.seoDescription },
+        { property: "og:title", content: brand.seoTitle },
+        { property: "og:description", content: brand.seoDescription },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+    };
+  },
   component: HomePage,
 });
 
 const iconMap = { Pizza, Beef, Croissant, IceCreamCone, CupSoda, Boxes };
 
 function HomePage() {
-  const promotionsEnabled = useThemeStore((s) => s.promotionsEnabled);
+  const { brand, storeInfo, branches: stores } = useSiteSettings();
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
@@ -74,14 +75,14 @@ function HomePage() {
   const recommended = products.filter((p) => p.recommended);
   const popular = products.filter((p) => p.popular);
 
-  return (
-    <div className="pb-4">
-      <HomeAdvertisement offers={offers} enabled={promotionsEnabled} />
+  const sections: Record<HomeSectionId, ReactNode> = {
+    hero: (
+      <div key="hero">
       {/* Hero */}
       <section className="relative isolate overflow-hidden">
         <img
-          src={images.heroOven}
-          alt="Pizzaiolo drawing a wood-fired pizza from the brick oven"
+          src={brand.heroImage || images.heroOven}
+          alt={brand.heroImage ? brand.brandName : "Pizzaiolo drawing a wood-fired pizza from the brick oven"}
           width={1600}
           height={1000}
           className="absolute inset-0 -z-10 size-full object-cover"
@@ -95,17 +96,20 @@ function HomePage() {
             className="max-w-xl"
           >
             <h1 className="font-display mt-4 text-4xl leading-[1.05] font-bold text-cream text-balance sm:text-6xl">
-              Artisanal Crust,
-              <span className="block text-secondary">Pure Happiness</span>
+              {brand.heroHeading}
+              {brand.heroHighlight && (
+                <span className="block text-secondary">{brand.heroHighlight}</span>
+              )}
             </h1>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-cream/80 text-pretty sm:text-base">
-              Experience the alchemy of ancient flour, fiercely local ingredients and the roaring
-              heat of our stone ovens — delivered to your door.
-            </p>
+            {brand.heroSubheading && (
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-cream/80 text-pretty sm:text-base">
+                {brand.heroSubheading}
+              </p>
+            )}
             <div className="mt-7 flex flex-wrap gap-3">
               <Button asChild size="lg" variant="hero">
                 <Link to="/menu" search={{ category: undefined, sort: "popularity" as const }}>
-                  Order Now <ArrowRight />
+                  {brand.heroCta} <ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="glass">
@@ -115,6 +119,14 @@ function HomePage() {
           </motion.div>
         </div>
       </section>
+      </div>
+    ),
+  } as Record<HomeSectionId, ReactNode>;
+
+  return (
+    <div className="pb-4">
+      <HomeAdvertisement offers={offers} enabled={brand.promotionsEnabled} />
+      {brand.homeSections[0]?.id === "hero" && brand.homeSections[0].enabled && sections.hero}
 
       {/* Search + filters */}
       <div className="relative z-10 mx-auto mt-6 max-w-5xl px-4 sm:px-6">
