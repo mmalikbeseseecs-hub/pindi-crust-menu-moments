@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
 import { Wrench } from "lucide-react";
 import { SiteHeader } from "@/components/customer/SiteHeader";
 import { SiteFooter } from "@/components/customer/SiteFooter";
@@ -7,7 +6,7 @@ import { WhatsAppFab } from "@/components/customer/WhatsAppFab";
 import { InstallPrompt } from "@/components/customer/InstallPrompt";
 import { MobileTabBar } from "@/components/customer/MobileTabBar";
 import { BackendPreviewBanner } from "@/components/shared/BackendNotice";
-import { fetchMaintenanceSettings } from "@/lib/api";
+import { useSiteSettings } from "@/lib/site-settings";
 import { isStaff, useAuth } from "@/store/auth";
 
 export const Route = createFileRoute("/_shop")({
@@ -16,11 +15,7 @@ export const Route = createFileRoute("/_shop")({
 
 function ShopLayout() {
   // Published maintenance setting (null when no backend / not set). Staff still see the store.
-  const { data: maintenance } = useQuery({
-    queryKey: ["maintenance-settings"],
-    queryFn: fetchMaintenanceSettings,
-    staleTime: 60_000,
-  });
+  const { maintenance } = useSiteSettings();
   const role = useAuth((s) => s.role);
   const paused = !!maintenance?.enabled && !isStaff(role);
 
