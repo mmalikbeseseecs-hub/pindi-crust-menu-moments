@@ -14,6 +14,8 @@ import { formatPKR } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { fetchAddOns } from "@/lib/api";
 import { useCart } from "@/store/cart";
+import { SizePicker } from "@/components/customer/SizePicker";
+import { findSize, startingPrice } from "@/lib/sizes";
 
 /* ------------------------------------------------------------------ */
 /*  Constants                                                          */
@@ -57,13 +59,20 @@ export function ProductModal({ product, open, onClose }: ProductModalProps) {
 
   const [qty, setQty] = useState(1);
   const [selectedAddOns, setSelectedAddOns] = useState<Set<string>>(new Set());
+  const [sizeId, setSizeId] = useState<string | null>(null);
+  const [sizeError, setSizeError] = useState(false);
   const { data: addOns = [] } = useQuery({ queryKey: ["add_ons"], queryFn: fetchAddOns });
 
   /* Reset local state when the product changes */
   useEffect(() => {
     setQty(1);
     setSelectedAddOns(new Set());
-  }, [product?.id]);
+    setSizeId(product?.sizes.length === 1 ? (product.sizes[0]?.id ?? null) : null);
+    setSizeError(false);
+  }, [product?.id, product?.sizes]);
+
+  const size = product ? findSize(product, sizeId) : undefined;
+  const needsSize = !!product && product.sizes.length > 0;
 
   /* Group add-ons by their `group` field */
   const grouped = useMemo(() => {
@@ -96,22 +105,30 @@ export function ProductModal({ product, open, onClose }: ProductModalProps) {
   const totalPrice = useMemo(() => {
     if (!product) return 0;
     const addOnTotal = resolvedAddOns.reduce((s, a) => s + a.price, 0);
-    return (product.price + addOnTotal) * qty;
-  }, [product, resolvedAddOns, qty]);
+    return ((size?.price ?? startingPrice(product)) + addOnTotal) * qty;
+  }, [product, resolvedAddOns, qty, size]);
 
   /* Handlers */
+  const addSelected = useCallback(() => {
+    if (!product) return false;
+    if (!add(product, qty, resolvedAddOns, size)) {
+      setSizeError(true);
+      toast.error("Please choose a size first");
+      return false;
+    }
+    return true;
+  }, [product, qty, resolvedAddOns, size, add]);
+
   const handleAddToCart = useCallback(() => {
-    if (!product) return;
-    add(product, qty, resolvedAddOns);
-    toast.success(`${product.name} added to cart`);
-  }, [product, qty, resolvedAddOns, add]);
+    if (!product || !addSelected()) return;
+    toast.success(`${product.name}${size ? ` (${size.name})` : ""} added to cart`);
+  }, [product, size, addSelected]);
 
   const handleBuyNow = useCallback(() => {
-    if (!product) return;
-    add(product, qty, resolvedAddOns);
+    if (!addSelected()) return;
     onClose();
     navigate({ to: "/checkout" });
-  }, [product, qty, resolvedAddOns, add, onClose, navigate]);
+  }, [addSelected, onClose, navigate]);
 
   /* Lock body scroll while open */
   useEffect(() => {
@@ -253,7 +270,8 @@ export function ProductModal({ product, open, onClose }: ProductModalProps) {
                 {/* Price row */}
                 <div className="flex items-baseline gap-2.5">
                   <span className="font-display text-2xl font-bold text-primary">
-                    {formatPKR(product.price)}
+                    {needsSize && !size && "From "}
+                    {formatPKR(size?.price ?? startingPrice(product))}
                   </span>
                   {product.oldPrice && (
                     <span className="text-sm text-muted-foreground line-through">
@@ -264,6 +282,16 @@ export function ProductModal({ product, open, onClose }: ProductModalProps) {
 
                 {/* Divider */}
                 <div className="h-px bg-border/60" />
+
+                <SizePicker
+                  sizes={product.sizes}
+                  value={sizeId}
+                  onChange={(id) => {
+                    setSizeId(id);
+                    setSizeError(false);
+                  }}
+                  showError={sizeError}
+                />
 
                 {/* Quantity Stepper */}
                 <div className="flex items-center justify-between">
