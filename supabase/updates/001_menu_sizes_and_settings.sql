@@ -2,7 +2,7 @@
 -- PINDI CRUST — update 001: menu sizes + working settings + image uploads
 -- ---------------------------------------------------------------------
 -- Run this ONCE in your own Supabase project if you installed
--- supabase/schema.sql before 12 Nov 2026:
+-- supabase/schema.sql before 14 Nov 2026:
 --   Supabase → SQL Editor → New query → paste this whole file → Run.
 -- It is safe to run again. (A fresh schema.sql already contains it.)
 --
@@ -36,9 +36,6 @@ declare
 begin
   if new.sizes is null or jsonb_typeof(new.sizes) <> 'array' then
     new.sizes := '[]'::jsonb;
-  end if;
-  if jsonb_array_length(new.sizes) > 30 then
-    raise exception 'PC: A menu item can have at most 30 sizes.';
   end if;
   for s in select * from jsonb_array_elements(new.sizes) loop
     if jsonb_typeof(s) <> 'object' then
