@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportError } from "../lib/error-reporting";
@@ -16,6 +16,20 @@ import { ThemeApplier } from "../components/shared/ThemeApplier";
 import { AuthProvider } from "../components/shared/AuthProvider";
 import { Toaster } from "../components/ui/sonner";
 import { TooltipProvider } from "../components/ui/tooltip";
+import { fetchSiteSettings, type SiteSettingsData } from "../lib/api";
+import { siteSettingsQuery } from "../lib/site-settings";
+
+/** Published settings for the first render (server + browser), so logo, colours and text don't flash. */
+async function loadInitialSettings(): Promise<SiteSettingsData | null> {
+  try {
+    return await Promise.race([
+      fetchSiteSettings(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+  } catch {
+    return null;
+  }
+}
 
 function NotFoundComponent() {
   return (
@@ -78,6 +92,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: async () => ({ siteSettings: await loadInitialSettings() }),
+  // Loaded once per visit; after that react-query keeps settings fresh.
+  staleTime: Infinity,
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -123,6 +140,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const initialSettings = Route.useLoaderData()?.siteSettings;
+  useState(() => {
+    if (initialSettings && !queryClient.getQueryData(siteSettingsQuery.queryKey)) {
+      queryClient.setQueryData(siteSettingsQuery.queryKey, initialSettings);
+    }
+    return null;
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
