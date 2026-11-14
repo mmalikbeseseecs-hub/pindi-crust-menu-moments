@@ -17,7 +17,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { PageHeader } from "@/components/shared/Primitives";
-import { NOT_CONFIGURED, storeInfo, stores } from "@/lib/store-config";
+import { NOT_CONFIGURED } from "@/lib/store-config";
+import { useSiteSettings } from "@/lib/site-settings";
 import { BackendNotice } from "@/components/shared/BackendNotice";
 import { isBackendConfigured } from "@/lib/supabaseClient";
 import { errorMessage, submitContactMessage } from "@/lib/api";
@@ -47,7 +48,8 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-const cards = [
+function contactCards(storeInfo: ReturnType<typeof useSiteSettings>["storeInfo"]) {
+  return [
   { icon: Phone, label: "Call Us", value: storeInfo.phone ?? NOT_CONFIGURED },
   {
     icon: MessageCircle,
@@ -56,9 +58,12 @@ const cards = [
   },
   { icon: Mail, label: "Email", value: storeInfo.email ?? NOT_CONFIGURED },
   { icon: Clock3, label: "Hours", value: storeInfo.hours ?? NOT_CONFIGURED },
-];
+  ];
+}
 
 function ContactPage() {
+  const { storeInfo, branches: stores } = useSiteSettings();
+  const cards = contactCards(storeInfo);
   const [submitted, setSubmitted] = useState(false);
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -126,15 +131,15 @@ function ContactPage() {
               </li>
             ))}
           </ul>
-          {stores.length > 0 && storeInfo.address && (
-            <div className="mt-4 overflow-hidden rounded-3xl border border-border shadow-soft">
-              <iframe
-                title="Pindi Crust branch locations map"
-                src="https://www.openstreetmap.org/export/embed.html?bbox=72.98%2C33.52%2C73.16%2C33.66&layer=mapnik"
-                className="h-64 w-full"
-                loading="lazy"
-              />
-            </div>
+          {storeInfo.mapsUrl && (
+            <a
+              href={storeInfo.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold text-primary shadow-soft transition-colors hover:border-primary/40"
+            >
+              <MapPin className="size-4" /> Open in Google Maps
+            </a>
           )}
         </div>
 

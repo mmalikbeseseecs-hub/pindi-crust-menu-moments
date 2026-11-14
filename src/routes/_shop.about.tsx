@@ -4,7 +4,7 @@ import { Award, Flame, Leaf, Timer, Truck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, SectionHeading } from "@/components/shared/Primitives";
 import { images } from "@/lib/images";
-import { stores } from "@/lib/store-config";
+import { useSiteSettings } from "@/lib/site-settings";
 
 export const Route = createFileRoute("/_shop/about")({
   head: () => ({
@@ -51,6 +51,7 @@ const values = [
 ];
 
 function AboutPage() {
+  const { branches: stores } = useSiteSettings();
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
       <PageHeader
