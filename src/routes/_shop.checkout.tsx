@@ -23,7 +23,9 @@ import {
 import { cartSubtotal, useCart } from "@/store/cart";
 import { formatPKR } from "@/lib/format";
 import { computeTotals, taxLabel } from "@/lib/pricing";
-import { useSiteSettings } from "@/lib/site-settings";
+import { resolveSiteSettings, siteSettingsQuery } from "@/lib/site-settings";
+import { isBackendConfigured } from "@/lib/supabaseClient";
+import { QueryErrorState } from "@/components/shared/BackendNotice";
 import { cartToOrderLines, errorMessage, fetchSavedAddresses, placeOrder } from "@/lib/api";
 import { fetchMyProfile } from "@/lib/auth-api";
 import { useAuth } from "@/store/auth";
@@ -86,15 +88,29 @@ export const Route = createFileRoute("/_shop/checkout")({
 });
 
 function CheckoutPage() {
+  const { userId, isLoading } = useAuth();
+  if (isLoading)
+    return (
+      <p role="status" className="p-8">
+        Loading checkout…
+      </p>
+    );
+  return <CheckoutFormPage key={userId ?? "guest"} />;
+}
+
+function CheckoutFormPage() {
   const lines = useCart((s) => s.lines);
   const promo = useCart((s) => s.promo);
   const clear = useCart((s) => s.clear);
   const navigate = Route.useNavigate();
   const userId = useAuth((s) => s.userId);
   const accountName = useAuth((s) => s.name);
-  const { storeInfo, pricing, payments, brand } = useSiteSettings();
+  const settings = useQuery(siteSettingsQuery);
+  const { storeInfo, pricing, payments, brand, acceptingOrders } = resolveSiteSettings(
+    settings.data,
+  );
   const activePromo = brand.promotionsEnabled ? promo : null;
-  // Only methods the admin has switched on (all of them until payments are first saved).
+  // Cash works without a settings row. Wallet transfers need a published destination.
   const methods = useMemo(
     () =>
       [
@@ -103,16 +119,16 @@ function CheckoutPage() {
           id: "easypaisa",
           label: "EasyPaisa",
           icon: Smartphone,
-          on: payments?.easypaisaEnabled ?? true,
+          on: !!storeInfo.merchantEasypaisa,
         },
         {
           id: "jazzcash",
           label: "JazzCash",
           icon: Smartphone,
-          on: payments?.jazzcashEnabled ?? true,
+          on: !!storeInfo.merchantJazzcash,
         },
       ].filter((m) => m.on),
-    [payments],
+    [payments, storeInfo.merchantEasypaisa, storeInfo.merchantJazzcash],
   );
 
   // Saved addresses and the phone number belong to a signed-in account. Guests just type them in.
@@ -142,6 +158,7 @@ function CheckoutPage() {
   });
 
   // Fill in what we already know, without overwriting anything the customer has typed.
+  const { dirtyFields } = form.formState;
   useEffect(() => {
     if (!userId) return;
     if (!form.getValues("name") && accountName && accountName !== "Guest")
@@ -154,11 +171,12 @@ function CheckoutPage() {
     if (
       preferred &&
       form.getValues("addressId") === "new" &&
-      !form.formState.dirtyFields.addressId
+      !dirtyFields.addressId &&
+      !form.getValues("newAddress")
     ) {
       form.setValue("addressId", preferred.id);
     }
-  }, [addresses, form]);
+  }, [addresses, form, dirtyFields]);
 
   const payment = form.watch("payment");
   const addressId = form.watch("addressId");
@@ -192,14 +210,30 @@ function CheckoutPage() {
         };
 
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
   const idempotencyKey = useRef<string | null>(null);
+  const blocked = !acceptingOrders
+    ? "We’re not accepting online orders right now."
+    : pricing.minOrder !== null && subtotal < pricing.minOrder
+      ? `The minimum order is ${formatPKR(pricing.minOrder)}.`
+      : !methods.length
+        ? "No payment methods are available right now."
+        : null;
+  const canSubmit = !blocked && methods.some((m) => m.id === payment);
 
   async function onSubmit(values: CheckoutForm) {
+    if (inFlight.current || !canSubmit || values.payment !== payment) return;
     const address =
       values.addressId === "new"
         ? (values.newAddress ?? "")
         : (addresses.find((a) => a.id === values.addressId)?.line ?? "");
 
+    if (!address.trim()) {
+      form.setValue("addressId", "new");
+      form.setError("newAddress", { message: "Enter your delivery address" });
+      return;
+    }
+    inFlight.current = true;
     setSubmitting(true);
     try {
       idempotencyKey.current ??= crypto.randomUUID();
@@ -218,8 +252,14 @@ function CheckoutPage() {
       });
       clear();
       toast.success("Order placed successfully!");
-      navigate({ to: "/order-success", search: { orderId: placed.orderNumber } });
+      navigate({
+        to: "/order-success",
+        search: { orderId: placed.orderNumber },
+        state: { placedOrderNumber: placed.orderNumber },
+        replace: true,
+      });
     } catch (err) {
+      inFlight.current = false;
       console.error(err);
       toast.error(errorMessage(err, "Couldn't place your order. Please try again."));
     } finally {
@@ -242,6 +282,22 @@ function CheckoutPage() {
       </div>
     );
   }
+
+  if (!isBackendConfigured || settings.isError) {
+    return (
+      <QueryErrorState
+        error={settings.error}
+        label="checkout settings"
+        onRetry={() => void settings.refetch()}
+      />
+    );
+  }
+  if (settings.isPending)
+    return (
+      <p role="status" className="p-8">
+        Loading checkout…
+      </p>
+    );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -382,11 +438,6 @@ function CheckoutPage() {
                         onValueChange={field.onChange}
                         className="gap-2"
                       >
-                        {methods.length === 0 && (
-                          <p className="text-sm text-muted-foreground">
-                            Online ordering payment methods are switched off right now.
-                          </p>
-                        )}
                         {methods.map((m) => (
                           <Label
                             key={m.id}
@@ -405,7 +456,7 @@ function CheckoutPage() {
               />
 
               <AnimatePresence>
-                {payment !== "cod" && (
+                {canSubmit && payment !== "cod" && (
                   <motion.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
@@ -513,12 +564,17 @@ function CheckoutPage() {
                 </div>
               </dl>
             </div>
+            {blocked && (
+              <p role="alert" className="text-sm font-semibold">
+                {blocked}
+              </p>
+            )}
             <Button
               type="submit"
               size="lg"
               variant="hero"
               className="w-full min-h-12"
-              disabled={submitting}
+              disabled={submitting || !canSubmit}
             >
               {submitting ? "Placing Order…" : "Place Order"}
             </Button>

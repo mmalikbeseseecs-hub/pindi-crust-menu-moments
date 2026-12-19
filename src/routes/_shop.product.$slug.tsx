@@ -83,6 +83,10 @@ export const Route = createFileRoute("/_shop/product/$slug")({
 
 function ProductDetailPage() {
   const { product } = Route.useLoaderData() as { product: Product };
+  return <ProductDetails key={product.id} product={product} />;
+}
+
+function ProductDetails({ product }: { product: Product }) {
   const add = useCart((s) => s.add);
   const navigate = Route.useNavigate();
   const [activeImg, setActiveImg] = useState(0);
