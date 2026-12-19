@@ -66,12 +66,12 @@ function OrdersPage() {
     // Status changes while the page is open (e.g. "baking" -> "out for delivery").
     refetchInterval: 15000,
   });
-  const { data: products = [] } = useQuery({
+  const { data: products = [], isSuccess: menuReady } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
     enabled: !!userId,
   });
-  const { data: addOns = [] } = useQuery({
+  const { data: addOns = [], isSuccess: extrasReady } = useQuery({
     queryKey: ["add_ons"],
     queryFn: fetchAddOns,
     enabled: !!userId,
@@ -85,6 +85,8 @@ function OrdersPage() {
   });
 
   const reorder = (order: Order) => {
+    if (!menuReady || !extrasReady)
+      return void toast.error("Waiting for the current menu. Please try again.");
     const activeAddOns = new Map(addOns.map((a) => [a.id, a]));
     let added = 0;
     let skipped = 0;
@@ -104,15 +106,21 @@ function OrdersPage() {
       const size = item.size
         ? product.sizes.find((sz) => sz.name.toLowerCase() === item.size!.toLowerCase())
         : undefined;
-      if (!add(product, item.qty, chosen, size)) {
+      if (
+        (item.size && !size) ||
+        chosen.length !== item.addOns.length ||
+        !add(product, item.qty, chosen, size)
+      ) {
         skipped += 1;
         return;
       }
       added += 1;
     });
-    if (added === 0) toast.error("None of these items are on the menu right now");
+    if (added === 0) toast.error("Could not reorder. Check the current menu and cart limits.");
     else if (skipped > 0)
-      toast.success(`Added ${added} item(s) from ${order.id}. ${skipped} no longer on the menu.`);
+      toast.success(
+        `Added ${added} item(s) from ${order.id}. ${skipped} skipped due to menu changes or cart limits.`,
+      );
     else toast.success(`Items from ${order.id} added to cart`);
   };
 

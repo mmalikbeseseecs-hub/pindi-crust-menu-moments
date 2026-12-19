@@ -6,7 +6,7 @@ import { ArrowRight, ShoppingBag, Tag, Trash2, UtensilsCrossed, X } from "lucide
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/Primitives";
 import { QuantityStepper } from "@/components/customer/QuantityStepper";
-import { cartSubtotal, useCart } from "@/store/cart";
+import { MAX_LINE_QTY, cartSubtotal, useCart } from "@/store/cart";
 import { formatPKR } from "@/lib/format";
 import { computeTotals, promoLabel, taxLabel } from "@/lib/pricing";
 import { useSiteSettings } from "@/lib/site-settings";
@@ -127,7 +127,12 @@ function CartPage() {
                   {formatPKR(l.unitPrice)}
                 </p>
                 <div className="mt-2">
-                  <QuantityStepper size="sm" qty={l.qty} onChange={(q) => setQty(l.key, q)} />
+                  <QuantityStepper
+                    max={MAX_LINE_QTY}
+                    size="sm"
+                    qty={l.qty}
+                    onChange={(q) => setQty(l.key, q)}
+                  />
                 </div>
               </div>
               <button

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { formatPKR } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { fetchAddOns } from "@/lib/api";
-import { useCart } from "@/store/cart";
+import { CART_LIMIT_MESSAGE, useCart } from "@/store/cart";
 import { SizePicker } from "@/components/customer/SizePicker";
 import { findSize, startingPrice } from "@/lib/sizes";
 
@@ -112,8 +112,9 @@ export function ProductModal({ product, open, onClose }: ProductModalProps) {
   const addSelected = useCallback(() => {
     if (!product) return false;
     if (!add(product, qty, resolvedAddOns, size)) {
-      setSizeError(true);
-      toast.error("Please choose a size first");
+      const missing = product.sizes.length > 0 && !size;
+      setSizeError(missing);
+      toast.error(missing ? "Please choose a size first" : CART_LIMIT_MESSAGE);
       return false;
     }
     return true;

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/lib/format";
 import type { Product } from "@/lib/types";
-import { useCart } from "@/store/cart";
+import { CART_LIMIT_MESSAGE, useCart } from "@/store/cart";
 import { usePrefs } from "@/store/prefs";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { startingPrice } from "@/lib/sizes";
@@ -125,10 +125,11 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
           <button
             onClick={() => {
               // Items with sizes open the item page so the customer can pick one.
-              if (sized || !add(product)) {
+              if (sized) {
                 navigate({ to: "/product/$slug", params: { slug: product.slug } });
                 return;
               }
+              if (!add(product)) return void toast.error(CART_LIMIT_MESSAGE);
               toast.success(`${product.name} added to cart`);
             }}
             aria-label={

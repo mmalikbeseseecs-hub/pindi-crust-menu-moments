@@ -20,6 +20,11 @@ export type CartLine = {
   notes?: string;
 };
 
+// Keep these limits aligned with place_order in supabase/schema.sql.
+export const MAX_LINE_QTY = 50;
+export const MAX_CART_LINES = 100;
+export const CART_LIMIT_MESSAGE = `Cart limit reached. Choose up to ${MAX_LINE_QTY} per item and ${MAX_CART_LINES} different items.`;
+
 type CartState = {
   lines: CartLine[];
   /** A promo that has been validated against the database (see validatePromoCode). */
@@ -42,42 +47,43 @@ export const useCart = create<CartState>()(
       lines: [],
       promo: null,
       add: (p, qty = 1, addOns = [], size) => {
+        if (!p.available || !Number.isInteger(qty) || qty < 1 || qty > MAX_LINE_QTY) return false;
         const chosen = size ? p.sizes.find((s) => s.id === size.id) : undefined;
-        if (p.sizes.length > 0 && !chosen) return false;
+        if ((p.sizes.length > 0 || size) && !chosen) return false;
         const key = `${p.id}:${chosen?.id ?? ""}:${addOns
           .map((a) => a.id)
           .sort()
           .join(",")}`;
-        const existing = get().lines.find((l) => l.key === key);
-        if (existing) {
-          set({ lines: get().lines.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) });
-          return true;
-        }
-        set({
-          lines: [
-            ...get().lines,
-            {
-              key,
-              productId: p.id,
-              name: p.name,
-              image: p.image,
-              unitPrice: (chosen?.price ?? p.price) + addOns.reduce((s, a) => s + a.price, 0),
-              qty,
-              size: chosen ? { id: chosen.id, name: chosen.name } : undefined,
-              addOns,
-            },
-          ],
-        });
+        const { lines } = get();
+        const existing = lines.find((line) => line.key === key);
+        const combined = (existing?.qty ?? 0) + qty;
+        if (combined > MAX_LINE_QTY || (!existing && lines.length >= MAX_CART_LINES)) return false;
+
+        // A repeat add may bring updated menu prices, names or images.
+        const line: CartLine = {
+          ...existing,
+          key,
+          productId: p.id,
+          name: p.name,
+          image: p.image,
+          unitPrice: (chosen?.price ?? p.price) + addOns.reduce((s, a) => s + a.price, 0),
+          qty: combined,
+          size: chosen ? { id: chosen.id, name: chosen.name } : undefined,
+          addOns,
+        };
+        set({ lines: existing ? lines.map((l) => (l.key === key ? line : l)) : [...lines, line] });
         return true;
       },
-      remove: (key) => set({ lines: get().lines.filter((l) => l.key !== key) }),
-      setQty: (key, qty) =>
-        set({
-          lines:
-            qty <= 0
-              ? get().lines.filter((l) => l.key !== key)
-              : get().lines.map((l) => (l.key === key ? { ...l, qty } : l)),
-        }),
+      remove: (key) => {
+        const lines = get().lines.filter((l) => l.key !== key);
+        set({ lines, promo: lines.length ? get().promo : null });
+      },
+      setQty: (key, qty) => {
+        if (!Number.isInteger(qty)) return;
+        if (qty <= 0) return get().remove(key);
+        if (qty > MAX_LINE_QTY) return;
+        set({ lines: get().lines.map((l) => (l.key === key ? { ...l, qty } : l)) });
+      },
       clear: () => set({ lines: [], promo: null }),
       setPromo: (promo) => set({ promo }),
       clearPromo: () => set({ promo: null }),

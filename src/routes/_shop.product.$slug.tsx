@@ -15,7 +15,7 @@ import type { AddOn, Product } from "@/lib/types";
 import { BackendNotice } from "@/components/shared/BackendNotice";
 import { isBackendNotConfigured } from "@/lib/supabaseClient";
 import { fetchAddOns, fetchProductBySlug, fetchProductReviews, fetchProducts } from "@/lib/api";
-import { useCart } from "@/store/cart";
+import { CART_LIMIT_MESSAGE, useCart } from "@/store/cart";
 import { SizePicker } from "@/components/customer/SizePicker";
 import { findSize, startingPrice } from "@/lib/sizes";
 
@@ -126,8 +126,9 @@ function ProductDetailPage() {
       size,
     );
     if (!added) {
-      setSizeError(true);
-      toast.error("Please choose a size first");
+      const missing = product.sizes.length > 0 && !size;
+      setSizeError(missing);
+      toast.error(missing ? "Please choose a size first" : CART_LIMIT_MESSAGE);
       return false;
     }
     toast.success(`${product.name}${size ? ` (${size.name})` : ""} added to cart`);
