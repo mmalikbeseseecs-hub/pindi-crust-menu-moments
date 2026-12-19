@@ -153,7 +153,7 @@ function SearchPage() {
           {popular.length > 0 && (
             <div>
               <h2 className="text-sm font-bold">Popular Picks</h2>
-              <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4">
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
                 {popular.slice(0, 6).map((p, i) => (
                   <ProductCard key={p.id} product={p} index={i} />
                 ))}
@@ -166,7 +166,7 @@ function SearchPage() {
       {!error && (loading || hasQuery || !popular.length) && (
         <div className="mt-8">
           {loading ? (
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProductCardSkeleton key={i} />
               ))}
@@ -194,7 +194,7 @@ function SearchPage() {
                 {results.length} result{results.length !== 1 && "s"}
                 {q.trim() && ` for "${q}"`}
               </p>
-              <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4">
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
                 {results.map((p, i) => (
                   <ProductCard key={p.id} product={p} index={i} />
                 ))}

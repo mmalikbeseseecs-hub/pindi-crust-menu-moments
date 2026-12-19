@@ -1,3 +1,4 @@
+import { DeliveryPin } from "@/components/shared/DeliveryPin";
 import { BackendNotice } from "@/components/shared/BackendNotice";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -29,7 +30,13 @@ import { useAuth } from "@/store/auth";
 import { cn } from "@/lib/utils";
 import { formatPKR } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/types";
-import { errorMessage, fetchOrders, subscribeToOrders, updateOrderStatus, verifyOrderPayment } from "@/lib/api";
+import {
+  errorMessage,
+  fetchOrders,
+  subscribeToOrders,
+  updateOrderStatus,
+  verifyOrderPayment,
+} from "@/lib/api";
 
 export const Route = createFileRoute("/admin/orders")({
   head: () => ({
@@ -97,7 +104,7 @@ function OrdersPage() {
   const [verifying, setVerifying] = useState(false);
   useEffect(() => {
     if (active) {
-      const latest = data.find(order => order.id === active.id);
+      const latest = data.find((order) => order.id === active.id);
       if (latest && latest !== active) setActive(latest);
     }
   }, [data, active]);
@@ -107,8 +114,11 @@ function OrdersPage() {
       await verifyOrderPayment(order.id);
       await queryClient.invalidateQueries({ queryKey: ["orders"] });
       toast.success("Payment verified. Customer confirmation saved.");
-    } catch (error) { toast.error(errorMessage(error, "Payment could not be verified.")); }
-    finally { setVerifying(false); }
+    } catch (error) {
+      toast.error(errorMessage(error, "Payment could not be verified."));
+    } finally {
+      setVerifying(false);
+    }
   }
 
   const filtered = useMemo(() => {
@@ -322,13 +332,36 @@ function OrdersPage() {
               </SheetHeader>
               <div className="mt-4 space-y-4">
                 <div className="space-y-2 border-b border-border pb-4">
-                  <p className="text-xs font-bold text-muted-foreground uppercase">Payment · {active.payment}</p>
-                  {active.payment !== "cod" && <>
-                    <p className="break-words text-sm">Transaction ID: {active.transactionId ?? "Not provided"}</p>
-                    <p className="break-words text-sm">Account name: {active.paymentAccountName ?? "Not provided"}</p>
-                    <Badge variant="outline">{active.paymentStatus === "verified" ? "Payment verified" : "Pending admin verification"}</Badge>
-                    {(role === "admin" || role === "developer") && active.paymentStatus !== "verified" && <Button className="w-full" disabled={verifying || !active.transactionId || !active.paymentAccountName} onClick={() => verifyPayment(active)}>{verifying ? "Verifying…" : "Verify payment received"}</Button>}
-                  </>}
+                  <p className="text-xs font-bold text-muted-foreground uppercase">
+                    Payment · {active.payment}
+                  </p>
+                  {active.payment !== "cod" && (
+                    <>
+                      <p className="break-words text-sm">
+                        Transaction ID: {active.transactionId ?? "Not provided"}
+                      </p>
+                      <p className="break-words text-sm">
+                        Account name: {active.paymentAccountName ?? "Not provided"}
+                      </p>
+                      <Badge variant="outline">
+                        {active.paymentStatus === "verified"
+                          ? "Payment verified"
+                          : "Pending admin verification"}
+                      </Badge>
+                      {(role === "admin" || role === "developer") &&
+                        active.paymentStatus !== "verified" && (
+                          <Button
+                            className="w-full"
+                            disabled={
+                              verifying || !active.transactionId || !active.paymentAccountName
+                            }
+                            onClick={() => verifyPayment(active)}
+                          >
+                            {verifying ? "Verifying…" : "Verify payment received"}
+                          </Button>
+                        )}
+                    </>
+                  )}
                 </div>
                 <div>
                   <p className="text-xs font-bold text-muted-foreground uppercase">Customer</p>
@@ -339,6 +372,7 @@ function OrdersPage() {
                   <p className="mt-1 flex items-start gap-1 text-xs text-muted-foreground">
                     <MapPin className="mt-0.5 size-3 shrink-0" /> {active.address}
                   </p>
+                  <DeliveryPin key={active.id} value={active.deliveryLocation} />
                 </div>
                 <div>
                   <p className="text-xs font-bold text-muted-foreground uppercase">Items</p>

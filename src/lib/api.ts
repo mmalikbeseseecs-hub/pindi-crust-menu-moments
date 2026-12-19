@@ -429,6 +429,7 @@ export async function validatePromoCode(code: string): Promise<AppliedPromo> {
 const ORDER_SELECT = "*, order_items(name, size, qty, price, product_id, addons)";
 
 export type PlaceOrderInput = {
+  deliveryLocation?: import("./types").DeliveryLocation;
   customerName: string;
   phone: string;
   address: string;
@@ -480,25 +481,30 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlacedOrder> {
     input.paymentAccountName,
   );
   if (validationError) throw new Error(`PC: ${validationError}`);
-  const { data, error } = await db().rpc("place_order_with_payment_details", {
-    p_customer_name: input.customerName.trim(),
-    p_phone: input.phone.trim(),
-    p_address: input.address.trim(),
-    p_payment: input.payment,
-    p_source: input.source,
-    p_notes: input.notes?.trim() || null,
-    p_transaction_id: input.transactionId?.trim() || null,
-    p_payment_account_name: input.paymentAccountName?.trim() || null,
-    p_idempotency_key: input.idempotencyKey ?? null,
-    p_promo_code: input.promoCode ?? null,
-    p_manual_discount_percent: input.manualDiscountPercent ?? 0,
-    p_items: input.lines.map((l) => ({
-      product_id: l.productId,
-      qty: l.qty,
-      addon_ids: l.addOnIds,
-      ...(l.sizeId ? { size_id: l.sizeId } : {}),
-    })),
-  });
+  const pin = input.deliveryLocation;
+  const { data, error } = await db().rpc(
+    pin ? "place_delivery_order" : "place_order_with_payment_details",
+    {
+      ...(pin ? { p_location: pin } : {}),
+      p_customer_name: input.customerName.trim(),
+      p_phone: input.phone.trim(),
+      p_address: input.address.trim(),
+      p_payment: input.payment,
+      p_source: input.source,
+      p_notes: input.notes?.trim() || null,
+      p_transaction_id: input.transactionId?.trim() || null,
+      p_payment_account_name: input.paymentAccountName?.trim() || null,
+      p_idempotency_key: input.idempotencyKey ?? null,
+      p_promo_code: input.promoCode ?? null,
+      p_manual_discount_percent: input.manualDiscountPercent ?? 0,
+      p_items: input.lines.map((l) => ({
+        product_id: l.productId,
+        qty: l.qty,
+        addon_ids: l.addOnIds,
+        ...(l.sizeId ? { size_id: l.sizeId } : {}),
+      })),
+    },
+  );
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error("PC: Your order couldn't be created. Please try again.");
@@ -532,6 +538,7 @@ function mapOrder(row: DbRow): Order {
     placedAt: timeAgo(row.placed_at),
     placedAtIso: row.placed_at,
     address: row.address ?? "",
+    deliveryLocation: row.delivery_location ?? undefined,
     notes: row.notes ?? undefined,
     transactionId: row.transaction_id ?? undefined,
     paymentAccountName: row.payment_account_name ?? undefined,

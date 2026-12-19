@@ -1,3 +1,14 @@
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { SizePicker } from "./SizePicker";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { Flame, Heart, Plus, Star } from "lucide-react";
@@ -35,6 +46,26 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
   const reduced = prefersReducedMotion();
   const navigate = useNavigate();
   const sized = product.sizes.length > 0;
+  const [sizeId, setSizeId] = useState<string | null>(null);
+  const size = product.sizes.find((s) => s.id === sizeId);
+
+  function buyNow() {
+    if (!product.available || (sized && !size)) return;
+    if (!add(product, 1, [], size)) return void toast.error(CART_LIMIT_MESSAGE);
+    void navigate({ to: "/checkout" });
+  }
+
+  const buyButton = (
+    <button
+      type="button"
+      disabled={!product.available}
+      onClick={sized ? undefined : buyNow}
+      aria-label={product.available ? `Buy now: ${product.name}` : `Unavailable: ${product.name}`}
+      className="min-h-10 flex-1 rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 sm:text-sm"
+    >
+      {product.available ? "Buy Now" : "Sold out"}
+    </button>
+  );
 
   return (
     <motion.article
@@ -112,7 +143,7 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
           {product.short}
         </p>
 
-        <div className="mt-auto flex items-end justify-between gap-1 pt-2">
+        <div className="mt-auto pt-2">
           <div className="min-w-0">
             {product.oldPrice && (
               <p className="text-[9px] text-muted-foreground line-through sm:text-xs">
@@ -124,23 +155,46 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
               {formatPKR(startingPrice(product))}
             </p>
           </div>
-          <button
-            onClick={() => {
-              // Items with sizes open the item page so the customer can pick one.
-              if (sized) {
-                navigate({ to: "/product/$slug", params: { slug: product.slug } });
-                return;
+          <div className="mt-2 flex items-center gap-1.5 sm:gap-2">
+            {sized ? (
+              <Dialog onOpenChange={() => setSizeId(null)}>
+                <DialogTrigger asChild>{buyButton}</DialogTrigger>
+                <DialogContent className="max-h-[85dvh] max-w-sm overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>{product.name}</DialogTitle>
+                    <DialogDescription>
+                      Choose a size to add this item and continue to checkout.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <SizePicker sizes={product.sizes} value={sizeId} onChange={setSizeId} />
+                  <Button variant="hero" disabled={!size || !product.available} onClick={buyNow}>
+                    Buy Now {size && `· ${formatPKR(size.price)}`}
+                  </Button>
+                </DialogContent>
+              </Dialog>
+            ) : (
+              buyButton
+            )}
+            <button
+              type="button"
+              disabled={!product.available}
+              onClick={() => {
+                // Items with sizes open the item page so the customer can pick one.
+                if (sized) {
+                  navigate({ to: "/product/$slug", params: { slug: product.slug } });
+                  return;
+                }
+                if (!add(product)) return void toast.error(CART_LIMIT_MESSAGE);
+                toast.success(`${product.name} added to cart`);
+              }}
+              aria-label={
+                sized ? `Choose a size for ${product.name}` : `Quick add ${product.name} to cart`
               }
-              if (!add(product)) return void toast.error(CART_LIMIT_MESSAGE);
-              toast.success(`${product.name} added to cart`);
-            }}
-            aria-label={
-              sized ? `Choose a size for ${product.name}` : `Quick add ${product.name} to cart`
-            }
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-soft transition-all duration-200 hover:scale-110 hover:shadow-glow active:scale-95 sm:size-10"
-          >
-            <Plus className="size-3.5 sm:size-5" strokeWidth={2.5} />
-          </button>
+              className="grid size-10 shrink-0 place-items-center rounded-full border border-primary/30 bg-primary-soft text-primary transition-colors hover:bg-primary hover:text-primary-foreground active:scale-95 disabled:opacity-50"
+            >
+              <Plus className="size-5" strokeWidth={2.5} />
+            </button>
+          </div>
         </div>
       </div>
     </motion.article>
@@ -155,6 +209,7 @@ export function ProductCardSkeleton() {
         <div className="skeleton-shimmer h-3.5 w-3/4 rounded-full" />
         <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
         <div className="skeleton-shimmer h-5 w-2/3 rounded-full" />
+        <div className="skeleton-shimmer h-10 w-full rounded-full" />
       </div>
     </div>
   );

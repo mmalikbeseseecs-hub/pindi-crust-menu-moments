@@ -1,3 +1,5 @@
+import { DeliveryPin } from "@/components/shared/DeliveryPin";
+import type { DeliveryLocation } from "@/lib/types";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -181,6 +183,8 @@ function CheckoutFormPage() {
 
   const payment = form.watch("payment");
   const addressId = form.watch("addressId");
+  const [deliveryLocation, setDeliveryLocation] = useState<DeliveryLocation>();
+  useEffect(() => setDeliveryLocation(undefined), [addressId, userId]);
 
   // Preview only. The database recalculates everything when the order is placed.
   const { subtotal, discount, tax, deliveryFee, total } = computeTotals(
@@ -242,6 +246,7 @@ function CheckoutFormPage() {
         customerName: values.name,
         phone: values.phone,
         address,
+        ...(deliveryLocation ? { deliveryLocation } : {}),
         payment: values.payment,
         source: "online",
         notes: values.notes,
@@ -409,6 +414,12 @@ function CheckoutFormPage() {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              <DeliveryPin
+                key={addressId}
+                value={deliveryLocation}
+                onChange={setDeliveryLocation}
+              />
 
               <FormField
                 control={form.control}

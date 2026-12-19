@@ -54,6 +54,7 @@ function MenuPage() {
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
+    staleTime: 30_000,
   });
   const {
     data: products = [],
@@ -63,6 +64,7 @@ function MenuPage() {
   } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
+    staleTime: 30_000,
   });
   const hydrated = useHydrated();
   const lines = useCart((s) => s.lines);
@@ -164,8 +166,8 @@ function MenuPage() {
             </div>
           </div>
 
-          {/* Grid — 3 across on mobile portrait */}
-          <div className="mt-6 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {/* Product grid */}
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {loading
               ? Array.from({ length: 9 }).map((_, i) => <ProductCardSkeleton key={i} />)
               : list.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}

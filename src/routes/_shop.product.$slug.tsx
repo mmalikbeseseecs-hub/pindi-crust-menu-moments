@@ -361,7 +361,7 @@ function ProductDetails({ product }: { product: Product }) {
       {related.length > 0 && (
         <section className="mt-14">
           <h2 className="font-display text-xl font-bold sm:text-2xl">You may also like</h2>
-          <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
             {related.map((p, i) => (
               <ProductCard key={p.id} product={p} index={i} />
             ))}

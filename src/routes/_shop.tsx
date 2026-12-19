@@ -23,7 +23,7 @@ function ShopLayout() {
     <div className="flex min-h-screen flex-col bg-background">
       <BackendPreviewBanner />
       <SiteHeader />
-      <main className="flex-1 pb-20 sm:pb-0">
+      <main className="flex-1">
         {paused ? (
           <div className="mx-auto flex max-w-lg flex-col items-center px-4 py-24 text-center">
             <span className="bg-primary-soft grid size-16 place-items-center rounded-2xl text-primary">

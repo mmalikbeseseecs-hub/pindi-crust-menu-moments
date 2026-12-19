@@ -79,7 +79,10 @@ export type OrderItem = {
   addOns: { id: string; name: string; price: number }[];
 };
 
+export type DeliveryLocation = { lat: number; lng: number };
+
 export type Order = {
+  deliveryLocation?: DeliveryLocation;
   /** Human-readable order number, e.g. PC-00042. */
   id: string;
   customer: string;

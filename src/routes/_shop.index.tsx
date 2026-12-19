@@ -49,10 +49,12 @@ const iconMap = { Pizza, Beef, Croissant, IceCreamCone, CupSoda, Boxes };
 
 function HomePage() {
   const navigate = Route.useNavigate();
-  const { brand, storeInfo, branches: stores } = useSiteSettings();
+  const { brand, storeInfo, branches: stores, isLoading: settingsLoading } = useSiteSettings();
+  const adsEnabled = !settingsLoading && brand.promotionsEnabled;
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
+    staleTime: 30_000,
   });
   const {
     data: products = [],
@@ -61,8 +63,14 @@ function HomePage() {
   } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
+    staleTime: 30_000,
   });
-  const { data: offers = [] } = useQuery({ queryKey: ["offers"], queryFn: fetchOffers });
+  const { data: offers = [] } = useQuery({
+    queryKey: ["offers"],
+    queryFn: fetchOffers,
+    enabled: adsEnabled,
+    staleTime: 30_000,
+  });
   const { data: reviews = [] } = useQuery({
     queryKey: ["reviews", "approved"],
     queryFn: fetchApprovedReviews,
@@ -79,6 +87,7 @@ function HomePage() {
         <section className="relative isolate overflow-hidden">
           <img
             src={brand.heroImage || images.heroOven}
+            fetchPriority="high"
             alt={
               brand.heroImage
                 ? brand.brandName
@@ -176,7 +185,7 @@ function HomePage() {
               title="Our Best Sellers"
               subtitle="Explore the selection from our menu."
             />
-            <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {bestSellers.map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} />
               ))}
@@ -195,7 +204,7 @@ function HomePage() {
                 title="Recommended Items"
                 subtitle="Picked by our kitchen."
               />
-              <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-4">
+              <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
                 {recommended.map((p, i) => (
                   <ProductCard key={p.id} product={p} index={i} />
                 ))}
@@ -210,7 +219,7 @@ function HomePage() {
         {popular.length > 0 && (
           <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
             <SectionHeading eyebrow="Menu Highlights" title="Popular Picks" />
-            <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-4">
+            <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {popular.map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} />
               ))}
@@ -343,7 +352,7 @@ function HomePage() {
 
   return (
     <div className="pb-4">
-      <HomeAdvertisement offers={offers} enabled={brand.promotionsEnabled} />
+      <HomeAdvertisement offers={offers} enabled={adsEnabled} />
       {heroEnabled && sections.hero}
 
       {/* Search + filters */}

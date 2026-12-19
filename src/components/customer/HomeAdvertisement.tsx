@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { claimAdVisit } from "@/lib/ad-visits";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -76,13 +77,35 @@ export function Advertisement({ ad, draft = false }: { ad: Offer; draft?: boolea
 }
 
 export function HomeAdvertisement({ offers, enabled }: { offers: Offer[]; enabled: boolean }) {
-  const [draft, setDraft] = useState<Offer | null>(null);
+  const [shown, setShown] = useState<{ ad: Offer; draft: boolean } | null>(null);
+  const decided = useRef(false);
+  const candidate = enabled ? offers.find((ad) => ad.active && validAdDestination(ad)) : undefined;
   useEffect(() => {
-    const preview = takeAdDraftPreview();
-    if (preview) setDraft(preview);
+    if (decided.current) return;
+    try {
+      const preview = takeAdDraftPreview();
+      if (preview) {
+        decided.current = true;
+        setShown({ ad: preview, draft: true });
+        return;
+      }
+    } catch {
+      // Development previews need sessionStorage. Published ads use a separate cap.
+    }
+    if (!candidate) return;
+    decided.current = true;
+    if (claimAdVisit()) setShown({ ad: candidate, draft: false });
+  }, [candidate]);
+
+  useEffect(() => {
+    const hide = () => setShown(null);
+    window.addEventListener("pagehide", hide);
+    return () => window.removeEventListener("pagehide", hide);
   }, []);
-  const ad =
-    draft ??
-    (enabled ? offers.find((offer) => offer.active && validAdDestination(offer)) : undefined);
-  return ad ? <Advertisement key={ad.id} ad={ad} draft={Boolean(draft)} /> : null;
+  const withdrawn = Boolean(shown && !shown.draft && candidate?.id !== shown.ad.id);
+  useEffect(() => {
+    if (withdrawn) setShown(null);
+  }, [withdrawn]);
+  if (!shown || withdrawn) return null;
+  return <Advertisement {...shown} />;
 }

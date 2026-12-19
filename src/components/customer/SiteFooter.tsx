@@ -40,15 +40,15 @@ export function SiteFooter() {
     },
   ].filter(Boolean) as { label: string; href: string }[];
   return (
-    <footer className="mt-16 border-t border-border bg-surface-container">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-4">
-        <div className="lg:col-span-1">
+    <footer className="border-t border-border bg-surface-container pb-[calc(4rem+env(safe-area-inset-bottom))] sm:mt-16 sm:pb-0">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-4 px-4 py-4 sm:grid-cols-[1fr_1fr_2fr] sm:gap-6 sm:px-6 sm:py-8 lg:grid-cols-4 lg:gap-10 lg:py-12">
+        <div className="col-span-full min-w-0 lg:col-span-1">
           <Logo />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground text-pretty">
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty lg:mt-4 lg:max-w-xs">
             {brand.footerText}
           </p>
           {socials.length > 0 && (
-            <ul className="mt-4 flex flex-wrap gap-2">
+            <ul className="mt-3 flex flex-wrap gap-2 sm:mt-4">
               {socials.map((s) => (
                 <li key={s.label}>
                   <a
@@ -68,13 +68,13 @@ export function SiteFooter() {
         <FooterCol title="Explore" links={explore} />
         <FooterCol title="Support" links={support} />
 
-        <div>
+        <div className="col-span-2 min-w-0 sm:col-span-1">
           <h3 className="font-display text-base font-bold">Stay in touch</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground sm:mt-2">
             Sign up for email updates from {brand.brandName}.
           </p>
           <NewsletterForm />
-          <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
+          <ul className="mt-4 space-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere] sm:mt-6">
             <li className="flex items-start gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />{" "}
               {storeInfo.address ?? "Address not published yet"}
@@ -92,7 +92,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-border">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-muted-foreground sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-1 px-4 py-3 text-center text-xs text-muted-foreground sm:flex-row sm:gap-2 sm:py-5 sm:text-left sm:px-6">
           <p>{brand.copyright}</p>
           {storeInfo.hours && <p>{storeInfo.hours}</p>}
         </div>
@@ -111,12 +111,12 @@ function FooterCol({
   return (
     <div>
       <h3 className="text-[11px] font-bold tracking-[0.18em] text-primary uppercase">{title}</h3>
-      <ul className="mt-4 space-y-2.5">
+      <ul className="mt-1 sm:mt-4 sm:space-y-2.5">
         {links.map((l) => (
           <li key={l.to}>
             <Link
               to={l.to}
-              className="text-sm text-muted-foreground transition-colors hover:text-primary"
+              className="inline-flex min-h-8 items-center text-sm text-muted-foreground transition-colors hover:text-primary sm:min-h-0"
             >
               {l.label}
             </Link>
@@ -154,7 +154,7 @@ function NewsletterForm() {
   };
 
   return (
-    <form className="mt-4" onSubmit={onSubmit} noValidate>
+    <form className="mt-2 sm:mt-4" onSubmit={onSubmit} noValidate>
       <div className="flex gap-2">
         <Input
           type="email"
