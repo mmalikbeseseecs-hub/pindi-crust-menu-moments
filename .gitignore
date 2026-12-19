@@ -38,3 +38,7 @@ dist-ssr
 
 # Vercel
 .vercel
+
+# Supabase CLI workspace state
+supabase/.temp/
+supabase/.branches/
