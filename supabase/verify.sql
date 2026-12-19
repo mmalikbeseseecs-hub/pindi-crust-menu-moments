@@ -27,6 +27,14 @@ select
     and has_function_privilege('anon', tracking, 'execute'), false) as guest_order_access,
   coalesce(has_function_privilege('authenticated', verification, 'execute')
     and not has_function_privilege('anon', verification, 'execute'), false) as payment_rpc_grants,
+  not exists (
+    select 1 from (values ('reviews','body'), ('contact_messages','message'),
+                          ('newsletter_subscribers','email')) as form(tab, field)
+      cross join (values ('anon'), ('authenticated')) as caller(db_role)
+    where not has_column_privilege(db_role, 'public.' || tab, field, 'insert')
+       or has_column_privilege(db_role, 'public.' || tab, 'id', 'insert')
+       or has_column_privilege(db_role, 'public.' || tab, 'created_at', 'insert')
+  ) as form_column_grants,
   (select count(distinct tablename) = 3 from pg_publication_tables
     where pubname = 'supabase_realtime' and schemaname = 'public'
       and tablename in ('orders','order_items','notifications')) as realtime,
