@@ -41,7 +41,7 @@ const sections: LegalSection[] = [
     title: "Orders and availability",
     body: [
       "All orders are subject to kitchen capacity and ingredient availability. We may cancel and fully refund an order if an item becomes unavailable.",
-      "An order is confirmed only once it appears in your Order History with a PC- reference number.",
+      "A successful checkout provides a PC- reference number. Use it to track your order.",
     ],
   },
   {
@@ -56,7 +56,7 @@ const sections: LegalSection[] = [
     id: "payment",
     title: "Payment",
     body: [
-      "We accept Cash on Delivery, EasyPaisa and JazzCash. For wallet payments a valid Transaction ID is mandatory before an order can be placed.",
+      "Available payment methods are shown at checkout. For wallet payments a valid Transaction ID is mandatory before an order can be placed.",
       "Orders with an invalid or unverifiable Transaction ID will be cancelled and any funds returned to the sending wallet.",
     ],
   },
@@ -64,7 +64,7 @@ const sections: LegalSection[] = [
     id: "delivery",
     title: "Delivery",
     body: [
-      "We deliver within a 12 km radius of our branches. Estimated delivery times are indicative and may extend during peak hours or bad weather.",
+      "Check the published delivery area or contact the store to confirm your address is covered. Estimated delivery times are indicative and may extend during peak hours or bad weather.",
       "Please ensure someone is available at the delivery address. Riders wait a maximum of 10 minutes.",
     ],
   },

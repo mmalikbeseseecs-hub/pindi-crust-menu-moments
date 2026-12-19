@@ -38,6 +38,13 @@ function mapProfile(row: DbRow): Profile {
   };
 }
 
+// A blocked staff account must not see the console. Keep its actual role
+// intact in staff management so an administrator can review the account.
+function sessionProfile(row: DbRow): Profile {
+  const profile = mapProfile(row);
+  return row.is_blocked ? { ...profile, role: "customer" } : profile;
+}
+
 /** Fetches the profile row for the currently signed-in user. Returns null if signed out. */
 export async function fetchMyProfile(): Promise<Profile | null> {
   // No backend → nobody can be signed in. Never fabricate a session.
@@ -49,7 +56,7 @@ export async function fetchMyProfile(): Promise<Profile | null> {
 
   const { data, error } = await db().from("profiles").select("*").eq("id", userId).single();
   if (error) throw error;
-  return mapProfile(data);
+  return sessionProfile(data);
 }
 
 /**
@@ -69,7 +76,7 @@ export async function updateMyProfile(input: { name: string; phone: string }): P
     .select("*")
     .single();
   if (error) throw error;
-  return mapProfile(data);
+  return sessionProfile(data);
 }
 
 /** Signs in with email + password. Throws on invalid credentials. */
@@ -168,7 +175,7 @@ export async function findProfileByEmail(email: string): Promise<Profile | null>
   const { data, error } = await db()
     .from("profiles")
     .select("*")
-    .ilike("email", email.trim())
+    .eq("email", email.trim().toLowerCase())
     .maybeSingle();
   if (error) throw error;
   return data ? mapProfile(data) : null;
@@ -176,6 +183,6 @@ export async function findProfileByEmail(email: string): Promise<Profile | null>
 
 /** Promotes or demotes an existing account. Pass "customer" to remove staff access. */
 export async function updateProfileRole(id: string, role: ProfileRole): Promise<void> {
-  const { error } = await db().from("profiles").update({ role }).eq("id", id);
+  const { error } = await db().from("profiles").update({ role }).eq("id", id).select("id").single();
   if (error) throw error;
 }

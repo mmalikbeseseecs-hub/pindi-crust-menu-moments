@@ -1,4 +1,6 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { ForbiddenPage } from "@/components/shared/ForbiddenPage";
+import { allModules, hasModuleAccess } from "@/lib/modules";
+import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { ShieldAlert } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminLayout() {
+  const pathname = useLocation({ select: (location) => location.pathname });
   const hydrated = useHydrated();
   const role = useAuth((s) => s.role);
   const authLoading = useAuth((s) => s.isLoading);
@@ -99,7 +102,7 @@ function AdminLayout() {
           </span>
           <h1 className="font-display mt-5 text-2xl font-bold">Access Denied</h1>
           <p className="mt-2 text-sm text-muted-foreground text-pretty">
-            Customer accounts cannot access the staff console. This incident has been logged.
+            Customer accounts cannot access the staff console.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Button asChild variant="outline">
@@ -111,6 +114,10 @@ function AdminLayout() {
     );
   }
 
+  const page = allModules.find((entry) => entry.route === pathname.replace(/\/+$/, ""));
+  if (!page || !hasModuleAccess(role, page.id)) {
+    return <ForbiddenPage module={page?.label ?? "requested"} />;
+  }
   return (
     <AdminShell>
       <Outlet />

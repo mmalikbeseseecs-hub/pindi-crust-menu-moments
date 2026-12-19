@@ -57,12 +57,12 @@ const roleTone: Record<StaffRole, string> = {
 const staffRoles: StaffRole[] = ["manager", "admin", "developer"];
 
 const permissions = [
-  { label: "View dashboard & analytics", admin: true, manager: true },
+  { label: "View dashboard", admin: true, manager: true },
   { label: "Manage orders & POS", admin: true, manager: true },
   { label: "Edit menu, categories & add-ons", admin: true, manager: true },
   { label: "Delete protected resources", admin: true, manager: false },
   { label: "Manage admin accounts", admin: true, manager: false },
-  { label: "Change passkeys & payment credentials", admin: true, manager: false },
+  { label: "Manage payment settings", admin: true, manager: false },
   { label: "Modify protected store settings", admin: true, manager: false },
 ];
 
@@ -181,14 +181,17 @@ function UsersPage() {
                   disabled={!canManage}
                   onClick={async () => {
                     try {
-                      await requestPasswordReset(u.email, `${window.location.origin}/login`);
+                      await requestPasswordReset(
+                        u.email,
+                        `${window.location.origin}/reset-password`,
+                      );
                       toast.success(`Reset link sent to ${u.email}`);
                     } catch (err) {
                       toast.error(errorMessage(err));
                     }
                   }}
                 >
-                  <KeyRound className="size-3.5" /> Reset passkey
+                  <KeyRound className="size-3.5" /> Send password reset
                 </Button>
                 <Button
                   size="icon"
@@ -234,8 +237,8 @@ function UsersPage() {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-xs text-muted-foreground">
-              They need an existing account first — ask them to sign up at /register, then enter the
-              email they used below.
+              Confirm the account with the staff member directly before granting access. An email
+              address alone does not prove ownership.
             </p>
             <div className="space-y-1.5">
               <Label htmlFor="u-email">Email</Label>
@@ -256,11 +259,13 @@ function UsersPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {staffRoles.map((r) => (
-                    <SelectItem key={r} value={r} className="capitalize">
-                      {r}
-                    </SelectItem>
-                  ))}
+                  {staffRoles
+                    .filter((r) => r !== "developer" || role === "developer")
+                    .map((r) => (
+                      <SelectItem key={r} value={r} className="capitalize">
+                        {r}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>

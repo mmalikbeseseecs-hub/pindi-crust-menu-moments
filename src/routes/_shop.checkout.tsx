@@ -38,7 +38,8 @@ const checkoutSchema = z
       .trim()
       .min(9, "Enter a valid phone number")
       .max(20, "That phone number is too long")
-      .regex(/^[0-9+\-\s()]+$/, "Use digits only, e.g. +92 300 1234567"),
+      .regex(/^[0-9+\-\s()]+$/, "Use digits only, e.g. +92 300 1234567")
+      .refine((value) => /^\d{9,15}$/.test(value.replace(/\D/g, "")), "Enter 9 to 15 digits"),
     addressId: z.string().min(1, "Select or add an address"),
     newAddress: z.string().max(300, "Address is too long").optional(),
     notes: z.string().max(300, "Notes are too long").optional(),
@@ -322,7 +323,7 @@ function CheckoutFormPage() {
                     <FormItem>
                       <FormLabel>Full Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ayesha Khan" {...field} />
+                        <Input placeholder="Your full name" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

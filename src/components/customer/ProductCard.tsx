@@ -100,10 +100,12 @@ export function ProductCard({ product, index = 0 }: { product: Product; index?: 
           >
             {product.name}
           </Link>
-          <span className="hidden shrink-0 items-center gap-0.5 text-xs font-bold sm:flex">
-            <Star className="size-3.5 fill-secondary text-secondary" />
-            {product.rating}
-          </span>
+          {product.reviewCount > 0 && product.rating > 0 && (
+            <span className="hidden shrink-0 items-center gap-0.5 text-xs font-bold sm:flex">
+              <Star className="size-3.5 fill-secondary text-secondary" />
+              {product.rating}
+            </span>
+          )}
         </div>
 
         <p className="mt-1 hidden line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:block">

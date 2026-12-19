@@ -1,3 +1,4 @@
+import { QueryErrorState } from "@/components/shared/BackendNotice";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
@@ -48,7 +49,12 @@ function ReviewsPage() {
   const hydrated = useHydrated();
   const { role, name } = useAuth();
   const queryClient = useQueryClient();
-  const { data: reviews = [] } = useQuery({
+  const {
+    data: reviews = [],
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["reviews", "approved"],
     queryFn: fetchApprovedReviews,
   });
@@ -80,13 +86,18 @@ function ReviewsPage() {
 
   const canReview = hydrated && role !== "guest";
 
+  if (error)
+    return <QueryErrorState error={error} label="reviews" onRetry={() => void refetch()} />;
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <PageHeader title="Reviews" subtitle="What crust-lovers are saying about us." />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className="h-fit rounded-3xl border border-border/70 bg-card p-6 shadow-soft">
-          <p className="font-display text-4xl font-bold text-primary">{avg.toFixed(1)}</p>
+          <p className="font-display text-4xl font-bold text-primary">
+            {reviews.length ? avg.toFixed(1) : "—"}
+          </p>
           <div className="mt-1 flex gap-0.5">
             {Array.from({ length: 5 }).map((_, i) => (
               <Star
@@ -98,7 +109,13 @@ function ReviewsPage() {
               />
             ))}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Based on {reviews.length} reviews</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {isLoading
+              ? "Loading reviews…"
+              : reviews.length
+                ? `Based on ${reviews.length} review${reviews.length === 1 ? "" : "s"}`
+                : "No reviews yet"}
+          </p>
           <div className="mt-4 space-y-1.5">
             {distribution.map((d) => (
               <div key={d.star} className="flex items-center gap-2 text-xs">

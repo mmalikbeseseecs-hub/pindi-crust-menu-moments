@@ -1,4 +1,5 @@
-import { BackendNotice } from "@/components/shared/BackendNotice";
+import { spreadsheetCell } from "@/components/admin/spreadsheet-cell";
+import { BackendNotice, QueryErrorState } from "@/components/shared/BackendNotice";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,9 +65,9 @@ const reportTypes = [
 ] as const;
 
 const formats = [
-  { id: "pdf", label: "PDF", icon: FileText },
+  { id: "pdf", label: "Print / Save PDF", icon: FileText },
   { id: "csv", label: "CSV", icon: FileSpreadsheet },
-  { id: "xlsx", label: "XLSX", icon: FileSpreadsheet },
+  { id: "tsv", label: "TSV", icon: FileSpreadsheet },
 ] as const;
 
 const ranges = ["7 Days", "30 Days", "This Quarter", "Custom"];
@@ -74,42 +75,55 @@ const ranges = ["7 Days", "30 Days", "This Quarter", "Custom"];
 type ReportType = (typeof reportTypes)[number]["id"];
 type ReportFormat = (typeof formats)[number]["id"];
 
-function toCsv(headers: string[], rows: (string | number)[][]) {
-  const esc = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\n");
+function printWindow() {
+  const popup = window.open("", "_blank");
+  if (!popup) throw new Error("PC: Allow pop-ups to print or save this report.");
+  popup.document.body.textContent = "Preparing report…";
+  return popup;
 }
 
-function downloadBlob(content: string, filename: string, mime: string) {
-  const blob = new Blob([content], { type: mime });
+function exportReport(
+  popup: Window | null,
+  format: ReportFormat,
+  id: string,
+  title: string,
+  headers: string[],
+  rows: (string | number)[][],
+) {
+  if (format === "pdf") {
+    if (!popup || popup.closed) throw new Error("PC: The print window was closed.");
+    const doc = popup.document;
+    doc.title = title;
+    const heading = doc.createElement("h2");
+    heading.textContent = title;
+    const table = doc.createElement("table");
+    table.style.cssText = "width:100%;border-collapse:collapse;text-align:left";
+    for (const values of [headers, ...rows]) {
+      const row = table.insertRow();
+      for (const value of values) {
+        const cell = doc.createElement(values === headers ? "th" : "td");
+        cell.style.cssText = "padding:6px;border-bottom:1px solid #ddd";
+        cell.textContent = String(value ?? "");
+        row.append(cell);
+      }
+    }
+    doc.body.replaceChildren(heading, table);
+    popup.print();
+    return;
+  }
+
+  const delimiter = format === "csv" ? "," : "\t";
+  const mime = format === "csv" ? "text/csv" : "text/tab-separated-values";
+  const content = [headers, ...rows]
+    .map((row) => row.map(spreadsheetCell).join(delimiter))
+    .join("\r\n");
+  const blob = new Blob(["\uFEFF", content], { type: mime + ";charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = id + "." + format;
   a.click();
-  URL.revokeObjectURL(url);
-}
-
-function openPrintablePdf(title: string, headers: string[], rows: (string | number)[][]) {
-  const w = window.open("", "_blank");
-  if (!w) return;
-  const tableRows = rows
-    .map(
-      (r) =>
-        `<tr>${r.map((c) => `<td style="padding:6px 10px;border-bottom:1px solid #ddd">${c}</td>`).join("")}</tr>`,
-    )
-    .join("");
-  w.document.write(`
-    <html><head><title>${title}</title></head>
-    <body style="font-family:sans-serif;padding:24px">
-      <h2>${title}</h2>
-      <table style="border-collapse:collapse;width:100%">
-        <thead><tr>${headers.map((h) => `<th style="text-align:left;padding:6px 10px;border-bottom:2px solid #333">${h}</th>`).join("")}</tr></thead>
-        <tbody>${tableRows}</tbody>
-      </table>
-      <script>window.print()</script>
-    </body></html>
-  `);
-  w.document.close();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function buildReportData(
@@ -169,6 +183,7 @@ async function buildReportData(
 }
 
 function ReportsPage() {
+  const [generating, setGenerating] = useState(false);
   const [type, setType] = useState<ReportType>("sales");
   const [format, setFormat] = useState<ReportFormat>("pdf");
   const [range, setRange] = useState<string>(ranges[0] ?? "7 Days");
@@ -177,7 +192,12 @@ function ReportsPage() {
 
   /** Resolves the selected range to a day window ending today, or null if Custom is incomplete. */
   const resolveRange = (): { days: number; label: string } | null => {
-    if (range !== "Custom") return { days: daysForReportRange(range), label: range };
+    if (type === "customers") return { days: 0, label: "All customers" };
+    if (range !== "Custom")
+      return {
+        days: daysForReportRange(range),
+        label: range === "This Quarter" ? "90 Days" : range,
+      };
     if (!customFrom || customFrom > todayIso) return null;
     const days = Math.max(
       1,
@@ -185,25 +205,36 @@ function ReportsPage() {
     );
     return { days, label: `${customFrom} → today` };
   };
+  const resolved = resolveRange();
   const queryClient = useQueryClient();
   const { name, email } = useAuth();
 
-  const { data: reports = [] } = useQuery({
+  const {
+    data: reports = [],
+    isError,
+    error,
+    refetch,
+    isLoading,
+  } = useQuery({
     queryKey: ["reports-history"],
     queryFn: fetchReportHistory,
   });
 
   const generate = async () => {
-    const resolved = resolveRange();
     if (!resolved) {
       toast.error("Pick a start date on or before today for a custom range");
       return;
     }
     const { days, label: rangeLabel } = resolved;
-    const id = `RPT-${Math.floor(1000 + Math.random() * 9000)}`;
-    const label = reportTypes.find((r) => r.id === type)?.label ?? "Sales";
 
+    const label = reportTypes.find((r) => r.id === type)?.label ?? "Sales";
+    let popup: Window | null = null;
+    setGenerating(true);
     try {
+      const id = "RPT-" + crypto.randomUUID();
+      if (format === "pdf") popup = printWindow();
+      const { headers, rows } = await buildReportData(type, days);
+      if (popup?.closed) throw new Error("PC: The print window was closed.");
       await createReportRow({
         id,
         type: label,
@@ -211,27 +242,16 @@ function ReportsPage() {
         range: rangeLabel,
         created_by_name: name ?? email ?? "Staff",
       });
-      queryClient.invalidateQueries({ queryKey: ["reports-history"] });
-      toast.success(`Generating ${type} report (${format.toUpperCase()})…`);
-
-      const { headers, rows } = await buildReportData(type, days);
-      const title = `${label} Report — ${rangeLabel}`;
-
-      if (format === "csv") {
-        downloadBlob(toCsv(headers, rows), `${id}.csv`, "text/csv;charset=utf-8;");
-      } else if (format === "xlsx") {
-        // Tab-separated .xls: opens correctly in Excel/Sheets without a spreadsheet library
-        const tsv = [headers.join("\t"), ...rows.map((r) => r.join("\t"))].join("\n");
-        downloadBlob(tsv, `${id}.xls`, "application/vnd.ms-excel");
-      } else {
-        openPrintablePdf(title, headers, rows);
-      }
-
+      exportReport(popup, format, id, label + " Report — " + rangeLabel, headers, rows);
+      popup = null;
       await markReportReady(id);
       queryClient.invalidateQueries({ queryKey: ["reports-history"] });
-      toast.success(`${id} is ready`);
+      toast.success(label + " report generated");
     } catch (err) {
+      popup?.close();
       toast.error(errorMessage(err, "Could not generate report"));
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -243,17 +263,19 @@ function ReportsPage() {
           1,
           Math.ceil((Date.now() - new Date(`${custom[1]}T00:00:00`).getTime()) / 86_400_000),
         )
-      : daysForReportRange(r.range);
+      : r.range === "90 Days"
+        ? 90
+        : daysForReportRange(r.range);
+
+    let popup: Window | null = null;
     try {
+      // Legacy "XLSX" reports were tab-separated data, never Excel workbooks.
+      const format = r.format === "PDF" ? "pdf" : r.format === "CSV" ? "csv" : "tsv";
+      if (format === "pdf") popup = printWindow();
       const { headers, rows } = await buildReportData(reportType, days);
-      if (r.format === "CSV")
-        downloadBlob(toCsv(headers, rows), `${r.id}.csv`, "text/csv;charset=utf-8;");
-      else if (r.format === "XLSX") {
-        const tsv = [headers.join("\t"), ...rows.map((row) => row.join("\t"))].join("\n");
-        downloadBlob(tsv, `${r.id}.xls`, "application/vnd.ms-excel");
-      } else openPrintablePdf(`${r.type} Report — ${r.range}`, headers, rows);
-      toast.success(`Downloading ${r.id}`);
+      exportReport(popup, format, r.id, r.type + " Report — " + r.range, headers, rows);
     } catch (err) {
+      popup?.close();
       toast.error(errorMessage(err, "Could not rebuild report data"));
     }
   };
@@ -287,37 +309,41 @@ function ReportsPage() {
           ))}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-muted-foreground uppercase">Range</span>
-          {ranges.map((r) => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-                range === r
-                  ? "border-transparent bg-primary text-primary-foreground"
-                  : "border-border bg-card text-muted-foreground",
-              )}
-            >
-              {r}
-            </button>
-          ))}
-          {range === "Custom" && (
-            <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-              From
-              <input
-                type="date"
-                max={todayIso}
-                value={customFrom}
-                onChange={(e) => setCustomFrom(e.target.value)}
-                aria-label="Custom range start date"
-                className="rounded-lg border border-border bg-card px-2 py-1 text-foreground"
-              />
-              <span>to today</span>
-            </label>
-          )}
-        </div>
+        {type === "customers" ? (
+          <p className="mt-4 text-sm">Includes all customers and lifetime totals.</p>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-muted-foreground uppercase">Range</span>
+            {ranges.map((r) => (
+              <button
+                key={r}
+                onClick={() => setRange(r)}
+                className={cn(
+                  "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  range === r
+                    ? "border-transparent bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground",
+                )}
+              >
+                {r === "This Quarter" ? "90 Days" : r}
+              </button>
+            ))}
+            {range === "Custom" && (
+              <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                From
+                <input
+                  type="date"
+                  max={todayIso}
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  aria-label="Custom range start date"
+                  className="rounded-lg border border-border bg-card px-2 py-1 text-foreground"
+                />
+                <span>to today</span>
+              </label>
+            )}
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-muted-foreground uppercase">Format</span>
@@ -338,13 +364,25 @@ function ReportsPage() {
           ))}
         </div>
 
-        <Button variant="hero" className="mt-4 w-full sm:w-auto" onClick={generate}>
-          Generate report
+        <Button
+          variant="hero"
+          className="mt-4 w-full sm:w-auto"
+          onClick={generate}
+          disabled={generating}
+        >
+          {generating ? "Generating…" : "Generate report"}
         </Button>
       </div>
 
       <div className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5">
         <h2 className="font-display text-lg font-bold">Generated reports</h2>
+        <p className="text-sm text-muted-foreground">
+          Rebuild uses current data for the selected range. Legacy XLSX reports export as TSV.
+        </p>
+        {isError && (
+          <QueryErrorState error={error} label="report history" onRetry={() => void refetch()} />
+        )}
+        {isLoading && <p>Loading reports…</p>}
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead>
@@ -358,7 +396,7 @@ function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {reports.length === 0 && (
+              {!isError && !isLoading && reports.length === 0 && (
                 <tr>
                   <td colSpan={6} className="py-4 text-center text-muted-foreground">
                     No reports generated yet.
@@ -377,7 +415,11 @@ function ReportsPage() {
                       variant={r.status === "ready" ? "secondary" : "outline"}
                       className={r.status === "ready" ? "text-success" : "text-warning"}
                     >
-                      {r.status === "ready" ? "Ready" : "Processing"}
+                      {r.status === "ready"
+                        ? "Ready"
+                        : r.status === "failed"
+                          ? "Failed"
+                          : "Processing"}
                     </Badge>
                   </td>
                   <td className="py-2.5 pr-3 text-muted-foreground">
@@ -391,7 +433,7 @@ function ReportsPage() {
                       disabled={r.status !== "ready"}
                       onClick={() => redownload(r)}
                     >
-                      <Download className="size-3.5" /> Download
+                      <Download className="size-3.5" /> Rebuild
                     </Button>
                   </td>
                 </tr>
@@ -401,13 +443,12 @@ function ReportsPage() {
         </div>
       </div>
 
-      <DailyFigures range={range} />
+      {resolved?.days ? <DailyFigures days={resolved.days} /> : null}
     </AdminPage>
   );
 }
 
-function DailyFigures({ range }: { range: string }) {
-  const days = daysForReportRange(range);
+function DailyFigures({ days }: { days: number }) {
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["reports-daily-figures", days],
     queryFn: () => fetchRevenueTrend(days),

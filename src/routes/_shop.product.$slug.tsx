@@ -47,7 +47,7 @@ export const Route = createFileRoute("/_shop/product/$slug")({
         {
           name: "description",
           content: product
-            ? `${product.short} Order ${product.name} online from PINDI CRUST for hot, hearth-baked delivery.`
+            ? `${product.short} Order ${product.name} online from PINDI CRUST.`
             : "Discover our artisanal menu at PINDI CRUST.",
         },
         { property: "og:title", content: `${product ? product.name : "Product"} — PINDI CRUST` },
@@ -203,13 +203,17 @@ function ProductDetails({ product }: { product: Product }) {
           <h1 className="font-display mt-3 text-2xl leading-tight font-bold text-balance sm:text-4xl">
             {product.name}
           </h1>
-          <div className="mt-2 flex items-center gap-2 text-sm">
-            <span className="flex items-center gap-1 font-bold">
-              <Star className="size-4 fill-secondary text-secondary" />
-              {product.rating}
-            </span>
-            <span className="text-muted-foreground">({product.reviewCount} reviews)</span>
-          </div>
+          {product.reviewCount > 0 && product.rating > 0 && (
+            <div className="mt-2 flex items-center gap-2 text-sm">
+              <span className="flex items-center gap-1 font-bold">
+                <Star className="size-4 fill-secondary text-secondary" />
+                {product.rating}
+              </span>
+              <span className="text-muted-foreground">
+                ({product.reviewCount} {product.reviewCount === 1 ? "review" : "reviews"})
+              </span>
+            </div>
+          )}
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground text-pretty">
             {product.short}
           </p>

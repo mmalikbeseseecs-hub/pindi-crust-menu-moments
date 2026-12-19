@@ -21,10 +21,16 @@ import {
 } from "@/components/ui/dialog";
 import { createOffer, deleteOffer, errorMessage, fetchAllOffers, setOfferActive } from "@/lib/api";
 import { useAuth } from "@/store/auth";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { fetchProducts } from "@/lib/api";
 import { validAdDestination, type AdDestination } from "@/lib/advertisements";
-import { adminPreviewAvailable, setAdDraftPreview } from "@/lib/preview";
+import { setAdDraftPreview } from "@/lib/preview";
 
 export const Route = createFileRoute("/admin/advertisements")({
   head: () => ({
@@ -44,7 +50,15 @@ export const Route = createFileRoute("/admin/advertisements")({
   component: AdsPage,
 });
 
-const emptyDraft = { title: "", subtitle: "", tag: "", cta: "View item", image: "", linkType: "product" as AdDestination["linkType"], linkTarget: "" };
+const emptyDraft = {
+  title: "",
+  subtitle: "",
+  tag: "",
+  cta: "View item",
+  image: "",
+  linkType: "product" as AdDestination["linkType"],
+  linkTarget: "",
+};
 
 function AdsPage() {
   const navigate = useNavigate();
@@ -96,12 +110,21 @@ function AdsPage() {
   });
 
   function validate() {
-    if (!draft.title.trim()) { toast.error("Banner title is required"); return false; }
+    if (!draft.title.trim()) {
+      toast.error("Banner title is required");
+      return false;
+    }
     if (draft.image.trim() && !/^https?:\/\//i.test(draft.image.trim())) {
-      toast.error("Image URL must start with https://"); return false;
+      toast.error("Image URL must start with https://");
+      return false;
     }
     if (!validAdDestination(draft)) {
-      toast.error(draft.linkType === "product" ? "Choose a menu item or enter its item slug." : "Enter a valid HTTPS website link."); return false;
+      toast.error(
+        draft.linkType === "product"
+          ? "Choose a menu item or enter its item slug."
+          : "Enter a valid HTTPS website link.",
+      );
+      return false;
     }
     return true;
   }
@@ -192,7 +215,8 @@ function AdsPage() {
                 {[ad.tag, ad.subtitle].filter(Boolean).join(" · ") || "No subtitle"}
               </p>
               <p className="mt-2 truncate text-xs text-muted-foreground" title={ad.linkTarget}>
-                {ad.linkType === "external" ? "Sponsored website" : "Menu item"} · {ad.linkTarget || "Destination not set"}
+                {ad.linkType === "external" ? "Sponsored website" : "Menu item"} ·{" "}
+                {ad.linkTarget || "Destination not set"}
               </p>
               <div className="mt-3 flex items-center justify-between">
                 <Switch
@@ -274,8 +298,20 @@ function AdsPage() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ad-type">Advertisement links to</Label>
-              <Select value={draft.linkType} onValueChange={(value) => setDraft({ ...draft, linkType: value === "external" ? "external" : "product", linkTarget: "", cta: value === "external" ? "Visit website" : "View item" })}>
-                <SelectTrigger id="ad-type"><SelectValue /></SelectTrigger>
+              <Select
+                value={draft.linkType}
+                onValueChange={(value) =>
+                  setDraft({
+                    ...draft,
+                    linkType: value === "external" ? "external" : "product",
+                    linkTarget: "",
+                    cta: value === "external" ? "Visit website" : "View item",
+                  })
+                }
+              >
+                <SelectTrigger id="ad-type">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="product">Menu item / deal</SelectItem>
                   <SelectItem value="external">Third-party website</SelectItem>
@@ -285,24 +321,49 @@ function AdsPage() {
             {draft.linkType === "product" && products.length > 0 ? (
               <div className="space-y-1.5">
                 <Label htmlFor="ad-product">Menu item</Label>
-                <Select value={draft.linkTarget} onValueChange={(linkTarget) => setDraft({ ...draft, linkTarget })}>
-                  <SelectTrigger id="ad-product"><SelectValue placeholder="Choose an item" /></SelectTrigger>
-                  <SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.slug}>{p.name}</SelectItem>)}</SelectContent>
+                <Select
+                  value={draft.linkTarget}
+                  onValueChange={(linkTarget) => setDraft({ ...draft, linkTarget })}
+                >
+                  <SelectTrigger id="ad-product">
+                    <SelectValue placeholder="Choose an item" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {products.map((p) => (
+                      <SelectItem key={p.id} value={p.slug}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
               </div>
             ) : (
               <div className="space-y-1.5">
-                <Label htmlFor="ad-target">{draft.linkType === "product" ? "Item slug" : "Website link"}</Label>
-                <Input id="ad-target" placeholder={draft.linkType === "product" ? "item-slug" : "https://…"} value={draft.linkTarget} onChange={(e) => setDraft({ ...draft, linkTarget: e.target.value.trim() })} />
+                <Label htmlFor="ad-target">
+                  {draft.linkType === "product" ? "Item slug" : "Website link"}
+                </Label>
+                <Input
+                  id="ad-target"
+                  placeholder={draft.linkType === "product" ? "item-slug" : "https://…"}
+                  value={draft.linkTarget}
+                  onChange={(e) => setDraft({ ...draft, linkTarget: e.target.value.trim() })}
+                />
               </div>
             )}
           </div>
           <DialogFooter>
-            {adminPreviewAvailable && <Button variant="secondary" onClick={() => {
-              if (!validate()) return;
-              setAdDraftPreview({ ...draft, id: `draft-${Date.now()}`, active: true });
-              navigate({ to: "/" });
-            }}>Preview on homepage</Button>}
+            {import.meta.env.DEV && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (!validate()) return;
+                  setAdDraftPreview({ ...draft, id: `draft-${Date.now()}`, active: true });
+                  navigate({ to: "/" });
+                }}
+              >
+                Preview on homepage
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>

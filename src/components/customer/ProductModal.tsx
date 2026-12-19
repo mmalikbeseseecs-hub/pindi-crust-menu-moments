@@ -255,13 +255,15 @@ export function ProductModal({ product, open, onClose }: ProductModalProps) {
                 </h2>
 
                 {/* Rating */}
-                <div className="flex items-center gap-1.5">
-                  <Star className="size-4 fill-secondary text-secondary" />
-                  <span className="text-sm font-semibold">{product.rating}</span>
-                  <span className="text-sm text-muted-foreground">
-                    ({product.reviewCount} reviews)
-                  </span>
-                </div>
+                {product.reviewCount > 0 && product.rating > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <Star className="size-4 fill-secondary text-secondary" />
+                    <span className="text-sm font-semibold">{product.rating}</span>
+                    <span className="text-sm text-muted-foreground">
+                      ({product.reviewCount} {product.reviewCount === 1 ? "review" : "reviews"})
+                    </span>
+                  </div>
+                )}
 
                 {/* Description */}
                 <p className="text-sm leading-relaxed text-muted-foreground">

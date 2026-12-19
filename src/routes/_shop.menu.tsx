@@ -1,3 +1,4 @@
+import { QueryErrorState } from "@/components/shared/BackendNotice";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -32,17 +33,15 @@ export const Route = createFileRoute("/_shop/menu")({
 
   head: () => ({
     meta: [
-      { title: "Artisanal Menu — PINDI CRUST" },
+      { title: "Menu — PINDI CRUST" },
       {
         name: "description",
-        content:
-          "The full Pindi Crust menu: wood-fired signature pizzas, wagyu burgers, hearth starters, dolci and craft drinks with live prices.",
+        content: "Explore the PINDI CRUST menu, prices and available options.",
       },
-      { property: "og:title", content: "Artisanal Menu — PINDI CRUST" },
+      { property: "og:title", content: "Menu — PINDI CRUST" },
       {
         property: "og:description",
-        content:
-          "Savor the crunch of hearth-baked perfection. Browse the full menu and order online.",
+        content: "Find a dish by category or price. Browse the full menu and order online.",
       },
     ],
   }),
@@ -56,7 +55,12 @@ function MenuPage() {
     queryKey: ["categories"],
     queryFn: fetchCategories,
   });
-  const { data: products = [], isLoading: loading } = useQuery({
+  const {
+    data: products = [],
+    isLoading: loading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
   });
@@ -115,11 +119,9 @@ function MenuPage() {
         <div className="min-w-0">
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
             <div className="min-w-0">
-              <h1 className="font-display text-2xl leading-tight font-bold sm:text-4xl">
-                Artisanal Menu
-              </h1>
+              <h1 className="font-display text-2xl leading-tight font-bold sm:text-4xl">Menu</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Savor the crunch of hearth-baked perfection.
+                Find a dish by category or price.
               </p>
             </div>
           </header>
@@ -169,7 +171,10 @@ function MenuPage() {
               : list.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
           </div>
 
-          {!loading && list.length === 0 && (
+          {error && (
+            <QueryErrorState error={error} label="the menu" onRetry={() => void refetch()} />
+          )}
+          {!error && !loading && list.length === 0 && (
             <div className="mt-8">
               <EmptyState
                 icon={<UtensilsCrossed className="size-7" />}

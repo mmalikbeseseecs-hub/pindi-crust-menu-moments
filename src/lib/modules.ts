@@ -32,6 +32,8 @@ export type ModuleId =
   | "advertisements"
   | "brand"
   | "store"
+  | "logs"
+  | "maintenance"
   | "payments";
 
 export interface ModuleDef {
@@ -205,6 +207,22 @@ export const allModules: ModuleDef[] = [
     description: "Application settings",
   },
   {
+    id: "logs",
+    label: "Activity Logs",
+    icon: "Activity",
+    group: "Governance",
+    route: "/admin/logs",
+    description: "Review recorded staff actions",
+  },
+  {
+    id: "maintenance",
+    label: "Maintenance",
+    icon: "Power",
+    group: "Brand & Setup",
+    route: "/admin/maintenance",
+    description: "Pause online ordering",
+  },
+  {
     id: "developer",
     label: "Developer Tools",
     icon: "Code",
@@ -240,6 +258,8 @@ export const defaultRoleModules: Record<StaffRole, ModuleId[]> = {
     "themes",
     "store",
     "payments",
+    "logs",
+    "maintenance",
     "staff",
     "settings",
     "developer",
@@ -263,6 +283,9 @@ export const defaultRoleModules: Record<StaffRole, ModuleId[]> = {
     "themes",
     "store",
     "payments",
+    "logs",
+    "maintenance",
+    "staff",
     "settings",
   ],
   manager: [
@@ -274,6 +297,7 @@ export const defaultRoleModules: Record<StaffRole, ModuleId[]> = {
     "reviews",
     "products",
     "categories",
+    "addons",
   ],
 };
 
@@ -286,7 +310,11 @@ export function hasModuleAccess(
   customPermissions?: Record<StaffRole, ModuleId[]>,
 ): boolean {
   const perms = customPermissions ?? defaultRoleModules;
-  return perms[role]?.includes(moduleId) ?? false;
+  return (
+    defaultRoleModules[role].includes(moduleId) &&
+    Array.isArray(perms[role]) &&
+    perms[role].includes(moduleId)
+  );
 }
 
 /**
@@ -296,9 +324,7 @@ export function getAccessibleModules(
   role: StaffRole,
   customPermissions?: Record<StaffRole, ModuleId[]>,
 ): ModuleDef[] {
-  const perms = customPermissions ?? defaultRoleModules;
-  const allowed = new Set(perms[role] ?? []);
-  return allModules.filter((m) => allowed.has(m.id));
+  return allModules.filter((m) => hasModuleAccess(role, m.id, customPermissions));
 }
 
 /**

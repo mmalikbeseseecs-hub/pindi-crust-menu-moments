@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
-import { Award, Flame, Leaf, Timer, Truck, Users } from "lucide-react";
+import { Utensils, Search, Heart, Package, Star, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, SectionHeading } from "@/components/shared/Primitives";
 import { images } from "@/lib/images";
@@ -12,13 +12,12 @@ export const Route = createFileRoute("/_shop/about")({
       { title: "About Us — PINDI CRUST" },
       {
         name: "description",
-        content:
-          "The story behind PINDI CRUST: slow-fermented dough, wood-fired ovens and fiercely local ingredients from Rawalpindi.",
+        content: "Explore the PINDI CRUST menu, locations and ordering options.",
       },
       { property: "og:title", content: "About Us — PINDI CRUST" },
       {
         property: "og:description",
-        content: "Slow-fermented dough, wood-fired ovens, and a craft-first kitchen in Rawalpindi.",
+        content: "Get to know PINDI CRUST and find our locations.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -29,35 +28,24 @@ export const Route = createFileRoute("/_shop/about")({
 
 const values = [
   {
-    icon: Flame,
-    title: "Wood-Fired Only",
-    body: "480°C stone hearths — a 90-second bake that blisters the crust perfectly.",
+    icon: Search,
+    title: "Explore the menu",
+    body: "Browse by category or search for a dish by name.",
   },
   {
-    icon: Timer,
-    title: "48-Hour Dough",
-    body: "Slow cold fermentation for a lighter, deeply flavoured, easy-to-digest base.",
+    icon: Heart,
+    title: "Save favourites",
+    body: "Tap the heart on a dish to find it again in Favourites.",
   },
-  {
-    icon: Leaf,
-    title: "Fresh Ingredients",
-    body: "Toppings prepared fresh in our kitchen for every bake.",
-  },
-  {
-    icon: Truck,
-    title: "Hot-Box Delivery",
-    body: "Insulated thermal bags keep every pie at serving temperature to your door.",
-  },
+  { icon: Package, title: "Follow an order", body: "Use your order number to check its progress." },
+  { icon: Star, title: "Share a review", body: "Sign in to tell us about your experience." },
 ];
 
 function AboutPage() {
-  const { branches: stores } = useSiteSettings();
+  const { brand, branches: stores } = useSiteSettings();
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <PageHeader
-        title="Our Story"
-        subtitle="Artisanal excellence in every slice — built in Rawalpindi, obsessed with the crust."
-      />
+      <PageHeader title={`About ${brand.brandName}`} subtitle={brand.tagline} />
 
       <motion.div
         initial={{ opacity: 0, y: 14 }}
@@ -67,15 +55,15 @@ function AboutPage() {
       >
         <div className="relative">
           <img
-            src={images.heroOven}
-            alt="Wood-fired oven at the PINDI CRUST kitchen"
+            src={brand.heroImage || images.heroOven}
+            alt=""
             className="h-56 w-full object-cover sm:h-80"
             loading="lazy"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-foreground/80 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8">
             <h2 className="font-display mt-1 max-w-lg text-2xl font-bold text-primary-foreground text-balance sm:text-4xl">
-              We only make pizza. So we make it properly.
+              {brand.footerText || brand.brandName}
             </h2>
           </div>
         </div>
@@ -103,7 +91,7 @@ function AboutPage() {
       </div>
 
       <section className="mt-14">
-        <SectionHeading eyebrow="Visit us" title="Our kitchens" />
+        <SectionHeading eyebrow="Visit us" title="Our locations" />
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {stores.length === 0 && (
             <p className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground sm:col-span-3">
@@ -122,13 +110,13 @@ function AboutPage() {
 
       <div className="mt-14 grid gap-4 rounded-3xl border border-border bg-surface-container p-6 text-center shadow-soft sm:p-10">
         <span className="bg-primary-soft mx-auto grid size-12 place-items-center rounded-2xl text-primary">
-          <Award className="size-6" />
+          <Utensils className="size-6" />
         </span>
         <h2 className="font-display text-2xl font-bold text-balance sm:text-3xl">
-          Hungry yet? The oven is already hot.
+          What are you hungry for?
         </h2>
         <p className="mx-auto max-w-md text-sm text-muted-foreground text-pretty">
-          Explore the full menu and get a hand-stretched pie delivered to your door.
+          Browse the menu or ask us a question before you order.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button asChild variant="hero">

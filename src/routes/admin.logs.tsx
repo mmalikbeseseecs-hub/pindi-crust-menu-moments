@@ -1,3 +1,4 @@
+import { spreadsheetCell } from "@/components/admin/spreadsheet-cell";
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -55,11 +56,10 @@ function formatTime(iso: string) {
 }
 
 function toCsv(rows: ActivityLog[]) {
-  const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const header = ["Time", "Actor", "Action", "Module", "Target", "Level"];
   const body = rows.map((l) =>
     [new Date(l.created_at).toISOString(), l.actor_name, l.action, l.module, l.target, l.level]
-      .map(esc)
+      .map(spreadsheetCell)
       .join(","),
   );
   return [header.join(","), ...body].join("\n");
@@ -104,7 +104,7 @@ function LogsPage() {
     a.download = `activity-logs-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success("Audit log exported");
+    toast.info("Audit log download started");
     try {
       await logActivity(`Exported ${filtered.length} activity log rows`, "", "logs", "info");
     } catch {

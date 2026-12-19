@@ -43,7 +43,7 @@ const sections: LegalSection[] = [
     title: "How we use your information",
     body: [
       "Your data is used to prepare and deliver your order, provide live order tracking, handle refunds, and offer customer support.",
-      "With your consent we may send promotional messages about new menu items and offers. You can opt out at any time from Profile → Notifications.",
+      "If you subscribe to the newsletter, we store your email address. You can request removal through the Contact page.",
     ],
   },
   {
@@ -59,7 +59,7 @@ const sections: LegalSection[] = [
     title: "Cookies and local storage",
     body: [
       "We use local storage to remember your cart, theme preference and sign-in session. These are essential for the site to work.",
-      "Analytics cookies help us understand which menu items and pages are popular so we can improve the ordering experience.",
+      "Your cart and favorites are stored separately for each account on this device.",
     ],
   },
   {

@@ -304,7 +304,7 @@ function TrackContent() {
           <div className="min-w-0">
             <p className="truncate text-sm font-bold">Need a hand with this order?</p>
             <p className="truncate text-xs text-muted-foreground">
-              {order.address || "Call or message the store"}
+              {order.address || "Keep your order number handy when contacting the store."}
             </p>
           </div>
         </div>
@@ -337,6 +337,7 @@ function TrackContent() {
             >
               <span className="min-w-0 truncate text-muted-foreground">
                 {it.qty} × {it.name}
+                {it.size ? ` (${it.size})` : ""}
               </span>
               <span className="shrink-0 font-semibold">{formatPKR(it.price * it.qty)}</span>
             </li>

@@ -1,3 +1,4 @@
+import { QueryErrorState } from "@/components/shared/BackendNotice";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Beef, Boxes, Croissant, CupSoda, IceCreamCone, Pizza, ArrowRight } from "lucide-react";
@@ -10,13 +11,12 @@ export const Route = createFileRoute("/_shop/categories")({
       { title: "Menu Categories — PINDI CRUST" },
       {
         name: "description",
-        content:
-          "Browse Pindi Crust categories: signature wood-fired pizzas, burgers, hearth starters, dolci, craft drinks and family bundles.",
+        content: "Browse the PINDI CRUST menu by category.",
       },
       { property: "og:title", content: "Menu Categories — PINDI CRUST" },
       {
         property: "og:description",
-        content: "Six ways to fall in love with the hearth. Browse every Pindi Crust category.",
+        content: "Browse every Pindi Crust category.",
       },
     ],
   }),
@@ -26,24 +26,30 @@ export const Route = createFileRoute("/_shop/categories")({
 const iconMap = { Pizza, Beef, Croissant, IceCreamCone, CupSoda, Boxes };
 
 function CategoriesPage() {
-  const { data: categories = [], isLoading: loading } = useQuery({
+  const {
+    data: categories = [],
+    isLoading: loading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
   });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-      <PageHeader
-        title="Explore Categories"
-        subtitle="Every corner of the Pindi Crust hearth, organised."
-      />
+      <PageHeader title="Explore Categories" subtitle="Choose a category to see its menu." />
+      {error && <QueryErrorState error={error} label="categories" onRetry={() => void refetch()} />}
+      {!error && !loading && !categories.length && (
+        <p className="mt-8 text-muted-foreground">No categories have been published yet.</p>
+      )}
       <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
         {loading
           ? Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="skeleton-shimmer h-52 rounded-3xl" />
             ))
           : categories.map((c) => {
-              const Icon = iconMap[c.icon as keyof typeof iconMap];
+              const Icon = iconMap[c.icon as keyof typeof iconMap] ?? Boxes;
               return (
                 <Link
                   key={c.id}

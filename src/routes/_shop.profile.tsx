@@ -1,3 +1,4 @@
+import { QueryErrorState } from "@/components/shared/BackendNotice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
@@ -87,7 +88,11 @@ function ProfileContent() {
     queryFn: fetchMyProfile,
     enabled: !!userId,
   });
-  const { data: stats } = useQuery({
+  const {
+    data: stats,
+    error: statsError,
+    refetch: retryStats,
+  } = useQuery({
     queryKey: ["my-order-stats", userId],
     queryFn: fetchMyOrderStats,
     enabled: !!userId,
@@ -266,36 +271,51 @@ function ProfileContent() {
         </div>
 
         <div className="space-y-6">
-          <div className="bg-ember-gradient rounded-3xl p-6 text-primary-foreground shadow-lift">
-            <div className="flex items-center gap-2">
-              <Award className="size-5" />
-              <p className="text-xs font-bold tracking-wide uppercase">Loyalty Tier</p>
-            </div>
-            <p className="font-display mt-2 text-2xl font-bold">{tier} Crust Member</p>
-            <p className="mt-1 text-xs text-primary-foreground/80">
-              {nextTier
-                ? `${formatPKR(Math.max(nextTier.min - spent, 0))} more to reach ${nextTier.tier}. Keep ordering to level up.`
-                : "You've reached our highest tier. Thank you for being a regular!"}
-            </p>
-          </div>
-
-          <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-soft">
-            <h2 className="font-display text-base font-bold">Your Stats</h2>
-            <dl className="mt-4 grid grid-cols-3 gap-3">
-              {[
-                { k: String(stats?.orders ?? 0), v: "Orders", icon: Receipt },
-                { k: formatPKR(spent), v: "Spent", icon: Package },
-                { k: tier, v: "Tier", icon: Award },
-              ].map((s) => (
-                <div key={s.v} className="min-w-0 rounded-2xl bg-surface-container p-3 text-center">
-                  <dt className="font-display truncate text-sm font-bold text-primary sm:text-base">
-                    {s.k}
-                  </dt>
-                  <dd className="mt-0.5 truncate text-[11px] text-muted-foreground">{s.v}</dd>
+          {statsError ? (
+            <QueryErrorState
+              error={statsError}
+              label="order statistics"
+              onRetry={() => void retryStats()}
+            />
+          ) : !stats ? (
+            <Skeleton className="h-52 rounded-3xl" />
+          ) : (
+            <>
+              <div className="bg-ember-gradient rounded-3xl p-6 text-primary-foreground shadow-lift">
+                <div className="flex items-center gap-2">
+                  <Award className="size-5" />
+                  <p className="text-xs font-bold tracking-wide uppercase">Loyalty Tier</p>
                 </div>
-              ))}
-            </dl>
-          </div>
+                <p className="font-display mt-2 text-2xl font-bold">{tier} Crust Member</p>
+                <p className="mt-1 text-xs text-primary-foreground/80">
+                  {nextTier
+                    ? `${formatPKR(Math.max(nextTier.min - spent, 0))} more to reach ${nextTier.tier}. Keep ordering to level up.`
+                    : "You've reached our highest tier. Thank you for being a regular!"}
+                </p>
+              </div>
+
+              <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-soft">
+                <h2 className="font-display text-base font-bold">Your Stats</h2>
+                <dl className="mt-4 grid grid-cols-3 gap-3">
+                  {[
+                    { k: String(stats.orders), v: "Orders", icon: Receipt },
+                    { k: formatPKR(spent), v: "Spent", icon: Package },
+                    { k: tier, v: "Tier", icon: Award },
+                  ].map((s) => (
+                    <div
+                      key={s.v}
+                      className="min-w-0 rounded-2xl bg-surface-container p-3 text-center"
+                    >
+                      <dt className="font-display truncate text-sm font-bold text-primary sm:text-base">
+                        {s.k}
+                      </dt>
+                      <dd className="mt-0.5 truncate text-[11px] text-muted-foreground">{s.v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </>
+          )}
 
           <Button
             variant="outline"

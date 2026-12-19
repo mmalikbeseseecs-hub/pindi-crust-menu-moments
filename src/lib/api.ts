@@ -474,7 +474,11 @@ export function cartToOrderLines(lines: CartLine[]): PlaceOrderInput["lines"] {
  * trusted.
  */
 export async function placeOrder(input: PlaceOrderInput): Promise<PlacedOrder> {
-  const validationError = manualPaymentError(input.payment, input.transactionId, input.paymentAccountName);
+  const validationError = manualPaymentError(
+    input.payment,
+    input.transactionId,
+    input.paymentAccountName,
+  );
   if (validationError) throw new Error(`PC: ${validationError}`);
   const { data, error } = await db().rpc("place_order_with_payment_details", {
     p_customer_name: input.customerName.trim(),
@@ -618,7 +622,9 @@ export function subscribeToOrders(onChange: () => void): () => void {
     .channel(`orders-${crypto.randomUUID()}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "order_items" }, onChange)
-    .subscribe((status) => { if (status === "SUBSCRIBED") onChange(); });
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") onChange();
+    });
 
   return () => {
     db().removeChannel(channel);
@@ -626,8 +632,12 @@ export function subscribeToOrders(onChange: () => void): () => void {
 }
 
 export async function fetchUnacknowledgedOrders(): Promise<Order[]> {
-  const { data, error } = await db().from("orders").select(ORDER_SELECT)
-    .eq("source", "online").is("alarm_acknowledged_at", null).order("placed_at", { ascending: true });
+  const { data, error } = await db()
+    .from("orders")
+    .select(ORDER_SELECT)
+    .eq("source", "online")
+    .is("alarm_acknowledged_at", null)
+    .order("placed_at", { ascending: true });
   if (error) throw error;
   return (data ?? []).map(mapOrder);
 }
@@ -644,10 +654,15 @@ export async function verifyOrderPayment(orderNumber: string): Promise<void> {
 
 export function subscribeToNotifications(onChange: () => void): () => void {
   if (!isBackendConfigured) return () => {};
-  const channel = db().channel(`notifications-${crypto.randomUUID()}`)
+  const channel = db()
+    .channel(`notifications-${crypto.randomUUID()}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, onChange)
-    .subscribe((status) => { if (status === "SUBSCRIBED") onChange(); });
-  return () => { void db().removeChannel(channel); };
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") onChange();
+    });
+  return () => {
+    void db().removeChannel(channel);
+  };
 }
 
 // ============================================================
@@ -898,7 +913,8 @@ export type OfferInput = AdDestination & {
 };
 
 export async function createOffer(input: OfferInput): Promise<void> {
-  if (!validAdDestination(input)) throw new Error("Choose a menu item or enter a valid HTTPS website link.");
+  if (!validAdDestination(input))
+    throw new Error("Choose a menu item or enter a valid HTTPS website link.");
   const { data: last, error: lastError } = await db()
     .from("offers")
     .select("sort_order")
@@ -1466,9 +1482,7 @@ export async function fetchMaintenanceSettings(): Promise<MaintenanceSettings | 
     .eq("id", 1)
     .maybeSingle();
   if (error) throw error;
-  return data
-    ? { enabled: !!data.enabled, message: str(data.message), eta: str(data.eta) }
-    : null;
+  return data ? { enabled: !!data.enabled, message: str(data.message), eta: str(data.eta) } : null;
 }
 
 export async function saveMaintenanceSettings(input: MaintenanceSettings): Promise<void> {
@@ -1481,7 +1495,11 @@ export async function saveMaintenanceSettings(input: MaintenanceSettings): Promi
 /** Raw published brand JSON (logo, colours, homepage text, theme…). Use resolveBrand() to read it. */
 export async function fetchBrandSettings(): Promise<Record<string, unknown> | null> {
   if (!isBackendConfigured) return null;
-  const { data, error } = await db().from("brand_settings").select("settings").eq("id", 1).maybeSingle();
+  const { data, error } = await db()
+    .from("brand_settings")
+    .select("settings")
+    .eq("id", 1)
+    .maybeSingle();
   if (error) throw error;
   const settings = data?.settings;
   return settings && typeof settings === "object" && !Array.isArray(settings)
@@ -1591,11 +1609,17 @@ const TEN_YEARS_SECONDS = 60 * 60 * 24 * 365 * 10;
  * On a public bucket this is the permanent public link; if the bucket is
  * private, a long-lived signed link is returned instead.
  */
-export async function uploadImage(file: File, folder: "brand" | "menu" | "payments"): Promise<string> {
+export async function uploadImage(
+  file: File,
+  folder: "brand" | "menu" | "payments",
+): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("PC: Please choose an image file.");
   if (file.size > MAX_IMAGE_BYTES) throw new Error("PC: Images must be 5 MB or smaller.");
   const ext =
-    (file.name.split(".").pop() ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5) || "png";
+    (file.name.split(".").pop() ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+      .slice(0, 5) || "png";
   const path = `${folder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
   const bucket = db().storage.from(IMAGE_BUCKET);
   const { error } = await bucket.upload(path, file, {
@@ -1606,7 +1630,9 @@ export async function uploadImage(file: File, folder: "brand" | "menu" | "paymen
   if (error) {
     const msg = String((error as { message?: string }).message ?? "");
     if (/bucket not found/i.test(msg)) {
-      throw new Error("PC: Image storage isn't set up yet. Run the latest database update in Supabase.");
+      throw new Error(
+        "PC: Image storage isn't set up yet. Run the latest database update in Supabase.",
+      );
     }
     if (/row-level security|unauthorized|403/i.test(msg)) {
       throw new Error("PC: Only staff can upload images.");
@@ -1639,7 +1665,9 @@ export async function setCustomerBlocked(customerId: string, blocked: boolean): 
   const { error } = await db()
     .from("profiles")
     .update({ is_blocked: blocked })
-    .eq("id", customerId);
+    .eq("id", customerId)
+    .select("id")
+    .single();
   if (error) throw error;
 }
 

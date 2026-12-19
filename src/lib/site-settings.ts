@@ -88,8 +88,7 @@ export const BRAND_DEFAULTS: BrandSettings = {
   heroImage: "",
   heroHeading: "Artisanal Crust,",
   heroHighlight: "Pure Happiness",
-  heroSubheading:
-    "Experience the alchemy of ancient flour, fiercely local ingredients and the roaring heat of our stone ovens — delivered to your door.",
+  heroSubheading: "Browse the menu, choose your size and add your favorite extras.",
   heroCta: "Order Now",
   announcement: "",
   announcementEnabled: false,
@@ -99,13 +98,11 @@ export const BRAND_DEFAULTS: BrandSettings = {
   surfaceColor: "#fbf9f4",
   font: "Playfair Display",
   radius: "1rem",
-  footerText:
-    "Artisanal excellence in every slice. We believe in the magic of slow-fermented dough and fiercely local ingredients.",
+  footerText: "Explore the menu, save your favorites and track your order.",
   copyright: "© 2026 PINDI CRUST · Artisanal Excellence",
   social: { instagram: "", facebook: "", tiktok: "" },
-  seoTitle: "PINDI CRUST — Artisanal Wood-Fired Pizza in Rawalpindi",
-  seoDescription:
-    "Slow-fermented dough, wood-fired at 480°C. Order signature pizzas, burgers and dolci from Pindi Crust with live delivery tracking.",
+  seoTitle: "PINDI CRUST | Menu and Online Ordering",
+  seoDescription: "Browse the Pindi Crust menu, check prices and track your order.",
   theme: "default",
   promotionsEnabled: true,
 };
@@ -118,7 +115,7 @@ export function safeImageUrl(v: unknown): string {
   if (typeof v !== "string") return "";
   const url = v.trim();
   if (/^https:\/\/[^\s"'<>]+$/i.test(url)) return url;
-  if (/^\/[^\s"'<>/][^\s"'<>]*$/.test(url)) return url;
+  if (!url.includes("\\") && /^\/[^\s"'<>/][^\s"'<>]*$/.test(url)) return url;
   return "";
 }
 
@@ -143,7 +140,9 @@ export function resolveBrand(raw: Record<string, unknown> | null | undefined): B
     ordered.push({ ...base, enabled: (s as { enabled?: unknown }).enabled !== false });
   }
   for (const s of DEFAULT_HOME_SECTIONS) if (!ordered.some((o) => o.id === s.id)) ordered.push(s);
-  const theme = seasonalThemes.some((t) => t.id === r["theme"]) ? (r["theme"] as SeasonalTheme) : d.theme;
+  const theme = seasonalThemes.some((t) => t.id === r["theme"])
+    ? (r["theme"] as SeasonalTheme)
+    : d.theme;
   const color = (v: unknown, fb: string) => (typeof v === "string" && HEX_RE.test(v) ? v : fb);
   return {
     brandName: text(r["brandName"], d.brandName, 60).trim() || d.brandName,
@@ -251,7 +250,9 @@ export type SiteSettings = {
   isLoading: boolean;
 };
 
-export function resolveSiteSettings(data: SiteSettingsData | undefined): Omit<SiteSettings, "isLoading"> {
+export function resolveSiteSettings(
+  data: SiteSettingsData | undefined,
+): Omit<SiteSettings, "isLoading"> {
   const brand = resolveBrand(data?.brand);
   return {
     brand,

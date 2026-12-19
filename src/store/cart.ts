@@ -1,3 +1,5 @@
+import { shoppingKey } from "./shopping-key";
+import { z } from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Product, ProductSize } from "@/lib/types";
@@ -24,6 +26,25 @@ export type CartLine = {
 export const MAX_LINE_QTY = 50;
 export const MAX_CART_LINES = 100;
 export const CART_LIMIT_MESSAGE = `Cart limit reached. Choose up to ${MAX_LINE_QTY} per item and ${MAX_CART_LINES} different items.`;
+
+const price = z.number().finite().nonnegative();
+const lineSchema = z.object({
+  key: z.string().min(1),
+  productId: z.string().uuid(),
+  name: z.string(),
+  image: z.string(),
+  unitPrice: price,
+  qty: z.number().int().min(1).max(MAX_LINE_QTY),
+  size: z.object({ id: z.string().min(1), name: z.string() }).optional(),
+  addOns: z.array(z.object({ id: z.string().uuid(), name: z.string(), price })),
+  notes: z.string().optional(),
+});
+
+const promoSchema = z.object({
+  code: z.string().min(1),
+  discountType: z.enum(["percent", "flat"]),
+  discountValue: price,
+});
 
 type CartState = {
   lines: CartLine[];
@@ -89,11 +110,15 @@ export const useCart = create<CartState>()(
       clearPromo: () => set({ promo: null }),
     }),
     {
-      name: "pindi-cart",
-      // v1 carts held mock product ids ("p1"...) and a hardcoded promo shape.
-      // Neither exists in the real database, so old carts are dropped.
-      version: 2,
-      migrate: () => ({ lines: [], promo: null }),
+      name: shoppingKey("cart", null),
+      merge: (saved, current) => {
+        const raw = saved as Partial<CartState> | undefined;
+        const lines = (Array.isArray(raw?.lines) ? raw.lines : [])
+          .slice(0, MAX_CART_LINES)
+          .filter((line) => lineSchema.safeParse(line).success);
+        const promo = promoSchema.safeParse(raw?.promo);
+        return { ...current, lines, promo: lines.length && promo.success ? promo.data : null };
+      },
     },
   ),
 );

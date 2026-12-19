@@ -77,7 +77,12 @@ export const useAuth = create<AuthState>()((set, get) => ({
         get()._applyProfile(null);
         return;
       }
-      if (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") {
+      if (
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" ||
+        event === "USER_UPDATED" ||
+        event === "PASSWORD_RECOVERY"
+      ) {
         const request = ++revision;
         clearTimeout(pending);
         if (session?.user.id !== get().userId) set({ ...guestState, isLoading: true });

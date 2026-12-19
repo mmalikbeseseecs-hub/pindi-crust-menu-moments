@@ -69,9 +69,9 @@ export function SiteFooter() {
         <FooterCol title="Support" links={support} />
 
         <div>
-          <h3 className="font-display text-base font-bold">Join the Crust Circle</h3>
+          <h3 className="font-display text-base font-bold">Stay in touch</h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Fresh drops, secret menus and members-only deals.
+            Sign up for email updates from {brand.brandName}.
           </p>
           <NewsletterForm />
           <ul className="mt-6 space-y-2 text-sm text-muted-foreground">

@@ -1,3 +1,5 @@
+import { shoppingKey } from "./shopping-key";
+import { z } from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -20,16 +22,14 @@ export const usePrefs = create<PrefState>()(
       isFavorite: (id) => get().favorites.includes(id),
     }),
     {
-      name: "pindi-prefs",
-      version: 2,
-      // v1 shipped seeded demo IDs ("p1", "p6"); drop anything that isn't a real product id.
-      migrate: (persisted) => {
-        const favs = (persisted as { favorites?: unknown })?.favorites;
+      name: shoppingKey("prefs", null),
+      merge: (saved, current) => {
+        const ids = (saved as Partial<PrefState> | undefined)?.favorites;
+        const uuid = z.string().uuid();
         return {
-          favorites: Array.isArray(favs)
-            ? favs.filter((f) => typeof f === "string" && !/^p\d+$/.test(f))
-            : [],
-        } as PrefState;
+          ...current,
+          favorites: Array.isArray(ids) ? ids.filter((id) => uuid.safeParse(id).success) : [],
+        };
       },
     },
   ),

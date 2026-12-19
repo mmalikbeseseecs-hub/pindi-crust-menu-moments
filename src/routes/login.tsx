@@ -198,7 +198,7 @@ export function AuthShell({
       <div className="relative hidden overflow-hidden lg:block">
         <img
           src={images.heroOven}
-          alt="Wood-fired oven at PINDI CRUST"
+          alt="Pizza oven"
           className="absolute inset-0 size-full object-cover"
         />
         <div className="absolute inset-0 bg-linear-to-t from-charcoal/90 via-charcoal/40 to-charcoal/10" />
@@ -210,7 +210,7 @@ export function AuthShell({
             {storeInfo.tagline}
           </h2>
           <p className="mt-2 max-w-sm text-sm text-cream/70">
-            Artisanal wood-fired pizza, delivered hot across Rawalpindi & Islamabad.
+            Sign in to save your favorites and follow your orders.
           </p>
         </div>
       </div>

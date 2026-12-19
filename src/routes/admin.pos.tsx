@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QueryErrorState } from "@/components/shared/BackendNotice";
@@ -99,6 +99,8 @@ function PosPage() {
   const [discountOn, setDiscountOn] = useState(false);
   const [payment, setPayment] = useState<PosPayment>("cash");
   const [charging, setCharging] = useState(false);
+  const recording = useRef(false);
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
   const [sale, setSale] = useState<Sale | null>(null);
 
   const filteredProducts = useMemo(() => {
@@ -148,10 +150,17 @@ function PosPage() {
       toast.error("Cart is empty");
       return;
     }
-    if (charging) return;
+    if (recording.current || sale) return;
+    recording.current = true;
     setCharging(true);
     try {
+      // A timeout may occur after the server has recorded the sale.
+      const signature = JSON.stringify([cart, payment, discountOn]);
+      if (attempt.current?.signature !== signature) {
+        attempt.current = { signature, key: crypto.randomUUID() };
+      }
       const placed = await placeOrder({
+        idempotencyKey: attempt.current.key,
         customerName: "Walk-in",
         phone: "",
         address: "",
@@ -175,16 +184,21 @@ function PosPage() {
         at: new Date(),
       });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
-      toast.success(`Order ${placed.orderNumber} charged via ${payment}`);
+      toast.success(`Order ${placed.orderNumber} recorded with ${payment}`);
     } catch (err) {
       console.error(err);
-      toast.error(errorMessage(err, "Couldn't complete the sale. Nothing was charged."));
+      recording.current = false;
+      toast.error(
+        errorMessage(err, "Couldn’t confirm the sale. Check Orders before starting another sale."),
+      );
     } finally {
       setCharging(false);
     }
   };
 
   const resetSale = () => {
+    attempt.current = null;
+    recording.current = false;
     setCart([]);
     setDiscountOn(false);
     setSale(null);
@@ -192,7 +206,10 @@ function PosPage() {
 
   return (
     <AdminPage title="Point of Sale" subtitle="Ring up walk-in and dine-in orders instantly.">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <fieldset
+        disabled={charging}
+        className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]"
+      >
         <div className="min-w-0">
           <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
             <Search className="size-4 shrink-0 text-muted-foreground" />
@@ -380,12 +397,20 @@ function PosPage() {
               ))}
             </div>
 
-            <Button variant="hero" className="mt-3 w-full" onClick={charge} disabled={charging}>
-              {charging ? "Charging…" : `Charge ${formatPKR(total)}`}
+            <p className="mt-3 text-xs text-muted-foreground">
+              Collect payment separately before recording the sale.
+            </p>
+            <Button
+              variant="hero"
+              className="mt-3 w-full"
+              onClick={charge}
+              disabled={charging || !cart.length}
+            >
+              {charging ? "Recording…" : `Record sale · ${formatPKR(total)}`}
             </Button>
           </div>
         </div>
-      </div>
+      </fieldset>
 
       <Dialog open={!!sizeFor} onOpenChange={(v) => !v && setSizeFor(null)}>
         <DialogContent className="max-w-sm">

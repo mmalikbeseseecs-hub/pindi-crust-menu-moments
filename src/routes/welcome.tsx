@@ -12,8 +12,7 @@ export const Route = createFileRoute("/welcome")({
       { title: "Welcome to PINDI CRUST" },
       {
         name: "description",
-        content:
-          "Discover PINDI CRUST — artisanal wood-fired pizza, hand-stretched dough and hearth-baked happiness delivered across Rawalpindi & Islamabad.",
+        content: "Explore the PINDI CRUST menu and track your orders.",
       },
       { property: "og:title", content: "Welcome to PINDI CRUST" },
       {
@@ -28,18 +27,18 @@ export const Route = createFileRoute("/welcome")({
 const valueProps = [
   {
     icon: Flame,
-    title: "Wood-Fired at 480°C",
-    body: "Every base is stone-baked in a roaring hearth for that signature leopard-spot char.",
+    title: "Choose your favorites",
+    body: "Browse the current menu and save the dishes you like.",
   },
   {
     icon: Clock3,
-    title: "30-Minute Promise",
-    body: "Hot, fresh and on your doorstep — tracked live from oven to door.",
+    title: "Track your order",
+    body: "Use your order number to check the latest status.",
   },
   {
     icon: ShieldCheck,
-    title: "Quality You Can Trust",
-    body: "72-hour fermented dough, cold-pressed oils and hand-torn herbs, always.",
+    title: "Check out as a guest",
+    body: "Order without an account or sign in to see past orders.",
   },
 ];
 
@@ -79,8 +78,7 @@ function WelcomePage() {
                 {storeInfo.tagline}
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-pretty text-cream/75 sm:text-base">
-                Slow-fermented dough, roaring hearth heat and fiercely local ingredients — welcome
-                to a pizza experience built for crust-lovers.
+                Find your next meal at {storeInfo.brand}.
               </p>
             </motion.div>
 

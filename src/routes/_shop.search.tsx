@@ -1,3 +1,4 @@
+import { QueryErrorState } from "@/components/shared/BackendNotice";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -20,8 +21,7 @@ export const Route = createFileRoute("/_shop/search")({
       { title: "Search the Menu — PINDI CRUST" },
       {
         name: "description",
-        content:
-          "Search PINDI CRUST's full menu of wood-fired pizzas, burgers, starters, dolci and drinks.",
+        content: "Search the PINDI CRUST menu by dish or category.",
       },
       { property: "og:title", content: "Search the Menu — PINDI CRUST" },
       { property: "og:description", content: "Find your next favourite dish, fast." },
@@ -35,7 +35,12 @@ function SearchPage() {
   const navigate = Route.useNavigate();
   const [term, setTerm] = useState(q);
 
-  const { data: products = [], isLoading: productsLoading } = useQuery({
+  const {
+    data: products = [],
+    isLoading: loading,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ["products"],
     queryFn: fetchProducts,
   });
@@ -43,7 +48,6 @@ function SearchPage() {
     queryKey: ["categories"],
     queryFn: fetchCategories,
   });
-  const loading = productsLoading;
 
   // "Trending" = the dishes flagged as best sellers / popular in the menu, not a hardcoded list.
   const trending = useMemo(
@@ -59,12 +63,12 @@ function SearchPage() {
   useEffect(() => setTerm(q), [q]);
 
   useEffect(() => {
+    if (term === q) return;
     const t = setTimeout(() => {
       navigate({ to: ".", search: { q: term, category }, replace: true });
     }, 250);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term]);
+  }, [term, q, category, navigate]);
 
   const results = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -79,7 +83,8 @@ function SearchPage() {
     });
   }, [q, category, products]);
 
-  const hasQuery = q.trim().length > 0;
+  const hasQuery = q.trim().length > 0 || !!category;
+  const popular = products.filter((p) => p.popular);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
@@ -91,7 +96,7 @@ function SearchPage() {
           autoFocus
           value={term}
           onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search for pizza, burgers, dolci…"
+          placeholder="Search by dish or category…"
           aria-label="Search the menu"
           className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted-foreground"
         />
@@ -124,12 +129,13 @@ function SearchPage() {
         ))}
       </div>
 
-      {!hasQuery && (
+      {error && <QueryErrorState error={error} label="the menu" onRetry={() => void refetch()} />}
+      {!error && !loading && !hasQuery && trending.length > 0 && (
         <div className="mt-8 space-y-8">
           {trending.length > 0 && (
             <div>
               <h2 className="flex items-center gap-1.5 text-sm font-bold">
-                <TrendingUp className="size-4 text-primary" /> Trending Searches
+                <TrendingUp className="size-4 text-primary" /> Suggested Searches
               </h2>
               <div className="mt-3 flex flex-wrap gap-2">
                 {trending.map((t) => (
@@ -144,21 +150,20 @@ function SearchPage() {
               </div>
             </div>
           )}
-          <div>
-            <h2 className="text-sm font-bold">Popular Picks</h2>
-            <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4">
-              {products
-                .filter((p) => p.popular)
-                .slice(0, 6)
-                .map((p, i) => (
+          {popular.length > 0 && (
+            <div>
+              <h2 className="text-sm font-bold">Popular Picks</h2>
+              <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4">
+                {popular.slice(0, 6).map((p, i) => (
                   <ProductCard key={p.id} product={p} index={i} />
                 ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
-      {hasQuery && (
+      {!error && (loading || hasQuery || !popular.length) && (
         <div className="mt-8">
           {loading ? (
             <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
@@ -170,7 +175,11 @@ function SearchPage() {
             <EmptyState
               icon={<Flame className="size-7" />}
               title="No dishes found"
-              description={`We couldn't find anything for "${q}". Try another search or browse the menu.`}
+              description={
+                q.trim()
+                  ? `No matches for "${q}". Try another search or browse the menu.`
+                  : "There are no dishes here yet."
+              }
               action={
                 <Button asChild variant="hero">
                   <Link to="/menu" search={{ category: undefined, sort: "popularity" as const }}>
@@ -182,7 +191,8 @@ function SearchPage() {
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                {results.length} result{results.length !== 1 && "s"} for "{q}"
+                {results.length} result{results.length !== 1 && "s"}
+                {q.trim() && ` for "${q}"`}
               </p>
               <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-4">
                 {results.map((p, i) => (

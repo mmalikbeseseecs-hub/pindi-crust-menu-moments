@@ -14,9 +14,7 @@ import {
   Pizza,
   Quote,
   Search,
-  SlidersHorizontal,
   Star,
-  Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HomeAdvertisement } from "@/components/customer/HomeAdvertisement";
@@ -50,6 +48,7 @@ export const Route = createFileRoute("/_shop/")({
 const iconMap = { Pizza, Beef, Croissant, IceCreamCone, CupSoda, Boxes };
 
 function HomePage() {
+  const navigate = Route.useNavigate();
   const { brand, storeInfo, branches: stores } = useSiteSettings();
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
@@ -135,7 +134,7 @@ function HomePage() {
             />
             <div className="mt-8 grid grid-cols-3 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               {categories.map((c, i) => {
-                const Icon = iconMap[c.icon as keyof typeof iconMap];
+                const Icon = iconMap[c.icon as keyof typeof iconMap] ?? Boxes;
                 return (
                   <motion.div
                     key={c.id}
@@ -175,7 +174,7 @@ function HomePage() {
               center
               eyebrow="Crowd Favourites"
               title="Our Best Sellers"
-              subtitle="The slices our regulars order on repeat."
+              subtitle="Explore the selection from our menu."
             />
             <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-4">
               {bestSellers.map((p, i) => (
@@ -210,7 +209,7 @@ function HomePage() {
       <Fragment key="popular">
         {popular.length > 0 && (
           <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
-            <SectionHeading eyebrow="Trending Now" title="Popular This Week" />
+            <SectionHeading eyebrow="Menu Highlights" title="Popular Picks" />
             <div className="mt-8 grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-4">
               {popular.map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} />
@@ -226,16 +225,16 @@ function HomePage() {
           <div className="bg-ember-gradient grid gap-6 rounded-4xl p-8 text-primary-foreground sm:p-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
             <div className="min-w-0">
               <h2 className="font-display text-2xl leading-tight font-bold text-balance sm:text-4xl">
-                Hand-stretched. Wood-fired. Made to order.
+                Explore the full menu
               </h2>
               <p className="mt-2 max-w-lg text-sm text-primary-foreground/80 text-pretty">
-                Browse the full menu and build your perfect pie.
+                Choose a dish and see which options are available.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" variant="glass">
                 <Link to="/menu" search={{ category: undefined, sort: "popularity" as const }}>
-                  <Truck /> Start Ordering
+                  <ArrowRight /> View menu
                 </Link>
               </Button>
             </div>
@@ -281,63 +280,64 @@ function HomePage() {
         )}
       </Fragment>
     ),
-    stores: (
-      <Fragment key="stores">
-        <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center">
-            <div>
-              <SectionHeading eyebrow="Find Us" title="Visit Our Stores" />
-              <ul className="mt-6 space-y-4">
-                {stores.length === 0 && (
-                  <li className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-                    Branch locations will be listed here once they're published.
-                  </li>
-                )}
-                {stores.map((s) => (
-                  <li
-                    key={s.id}
-                    className="flex min-w-0 gap-3 border-b border-border pb-4 last:border-0"
-                  >
-                    <span className="bg-primary-soft grid size-10 shrink-0 place-items-center rounded-xl text-primary">
-                      <MapPin className="size-5" strokeWidth={1.75} />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold">{s.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">{s.address}</p>
-                      <p className="mt-0.5 text-xs font-semibold text-primary">{s.hours}</p>
-                    </div>
-                  </li>
-                ))}
-                {storeInfo.phone && (
-                  <li className="flex items-center gap-3">
-                    <span className="bg-primary-soft grid size-10 shrink-0 place-items-center rounded-xl text-primary">
-                      <Phone className="size-5" strokeWidth={1.75} />
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold">Call for Delivery</p>
-                      <p className="text-xs text-primary">{storeInfo.phone}</p>
-                    </div>
-                  </li>
-                )}
-              </ul>
+    stores:
+      stores.length || storeInfo.phone || storeInfo.mapsUrl || storeInfo.address ? (
+        <Fragment key="stores">
+          <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-center">
+              <div>
+                <SectionHeading eyebrow="Find Us" title="Visit Our Stores" />
+                <ul className="mt-6 space-y-4">
+                  {stores.length === 0 && (
+                    <li className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                      {storeInfo.address || "Contact the store for directions."}
+                    </li>
+                  )}
+                  {stores.map((s) => (
+                    <li
+                      key={s.id}
+                      className="flex min-w-0 gap-3 border-b border-border pb-4 last:border-0"
+                    >
+                      <span className="bg-primary-soft grid size-10 shrink-0 place-items-center rounded-xl text-primary">
+                        <MapPin className="size-5" strokeWidth={1.75} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">{s.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">{s.address}</p>
+                        <p className="mt-0.5 text-xs font-semibold text-primary">{s.hours}</p>
+                      </div>
+                    </li>
+                  ))}
+                  {storeInfo.phone && (
+                    <li className="flex items-center gap-3">
+                      <span className="bg-primary-soft grid size-10 shrink-0 place-items-center rounded-xl text-primary">
+                        <Phone className="size-5" strokeWidth={1.75} />
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold">Call the store</p>
+                        <p className="text-xs text-primary">{storeInfo.phone}</p>
+                      </div>
+                    </li>
+                  )}
+                </ul>
+              </div>
+              {storeInfo.mapsUrl && (
+                <a
+                  href={storeInfo.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="grid h-48 place-items-center rounded-3xl border border-border bg-surface-container text-center shadow-soft transition-colors hover:border-primary/40"
+                >
+                  <span className="flex flex-col items-center gap-2 text-sm font-semibold text-primary">
+                    <MapPin className="size-8" strokeWidth={1.5} />
+                    Open our location in Google Maps
+                  </span>
+                </a>
+              )}
             </div>
-            {storeInfo.mapsUrl && (
-              <a
-                href={storeInfo.mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="grid h-48 place-items-center rounded-3xl border border-border bg-surface-container text-center shadow-soft transition-colors hover:border-primary/40"
-              >
-                <span className="flex flex-col items-center gap-2 text-sm font-semibold text-primary">
-                  <MapPin className="size-8" strokeWidth={1.5} />
-                  Open our location in Google Maps
-                </span>
-              </a>
-            )}
-          </div>
-        </section>
-      </Fragment>
-    ),
+          </section>
+        </Fragment>
+      ) : null,
   };
   const heroEnabled = brand.homeSections.find((x) => x.id === "hero")?.enabled !== false;
 
@@ -348,28 +348,36 @@ function HomePage() {
 
       {/* Search + filters */}
       <div className="relative z-10 mx-auto mt-6 max-w-5xl px-4 sm:px-6">
-        <div className="glass-strong flex items-center gap-2 rounded-2xl p-2 shadow-lift">
+        <form
+          role="search"
+          className="glass-strong flex items-center gap-2 rounded-2xl p-2 shadow-lift"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = String(new FormData(e.currentTarget).get("q") ?? "").trim();
+            void navigate({ to: "/search", search: { q, category: undefined } });
+          }}
+        >
           <Search className="ml-2 size-5 shrink-0 text-muted-foreground" />
           <input
-            placeholder="Search for your favourite pizza, burger…"
+            placeholder="Search for a dish…"
+            name="q"
+            type="search"
             aria-label="Search the menu"
             className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none placeholder:text-muted-foreground"
           />
-          <Button asChild size="sm" variant="hero" className="shrink-0">
-            <Link to="/search" search={{ q: "", category: undefined }}>
-              <SlidersHorizontal /> <span className="hidden sm:inline">Filters</span>
-            </Link>
+          <Button type="submit" size="sm" variant="hero" className="shrink-0">
+            Search
           </Button>
-        </div>
+        </form>
         <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-          {["Vegetarian", "Spicy", "Under Rs 1500", "Best Sellers", "New", "Bundles"].map((f) => (
+          {categories.map((category) => (
             <Link
-              key={f}
+              key={category.id}
               to="/menu"
-              search={{ category: undefined, sort: "popularity" as const }}
+              search={{ category: category.slug, sort: "popularity" }}
               className="shrink-0 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
             >
-              {f}
+              {category.name}
             </Link>
           ))}
         </div>
@@ -387,6 +395,20 @@ function HomePage() {
         </section>
       )}
 
+      {products.length > 0 &&
+        !bestSellers.length &&
+        !recommended.length &&
+        !popular.length &&
+        brand.homeSections.some((section) => section.enabled && section.id === "recommended") && (
+          <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+            <SectionHeading eyebrow="Menu" title="Available now" />
+            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {products.slice(0, 4).map((product, index) => (
+                <ProductCard key={product.id} product={product} index={index} />
+              ))}
+            </div>
+          </section>
+        )}
       {brand.homeSections.filter((x) => x.id !== "hero" && x.enabled).map((x) => sections[x.id])}
     </div>
   );

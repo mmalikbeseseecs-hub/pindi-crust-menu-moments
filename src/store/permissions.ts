@@ -31,6 +31,10 @@ export const usePermissions = create<PermissionsState>()(
           };
         }),
     }),
-    { name: "pindi-permissions" },
+    {
+      name: "pindi-permissions",
+      version: 1,
+      migrate: () => ({ modulePermissions: defaultRoleModules }),
+    },
   ),
 );

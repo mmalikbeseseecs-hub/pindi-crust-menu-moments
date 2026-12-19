@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isBackendConfigured } from "./supabaseClient";
 import type { Offer } from "./api";
 
 /**
@@ -13,7 +14,7 @@ import type { Offer } from "./api";
  *   grants no backend permission. Every data call still fails with the
  *   backend-not-configured state.
  */
-export const adminPreviewAvailable = import.meta.env.DEV;
+export const adminPreviewAvailable = import.meta.env.DEV && !isBackendConfigured;
 
 const KEY = "pindi-admin-preview";
 const listeners = new Set<() => void>();
@@ -44,12 +45,12 @@ export function useAdminPreview(): boolean {
 const AD_KEY = "pindi-ad-draft-preview";
 
 export function setAdDraftPreview(ad: Offer) {
-  if (!adminPreviewAvailable || typeof window === "undefined") return;
+  if (!import.meta.env.DEV || typeof window === "undefined") return;
   window.sessionStorage.setItem(AD_KEY, JSON.stringify(ad));
 }
 
 export function takeAdDraftPreview(): Offer | null {
-  if (!adminPreviewAvailable || typeof window === "undefined") return null;
+  if (!import.meta.env.DEV || typeof window === "undefined") return null;
   const value = window.sessionStorage.getItem(AD_KEY);
   window.sessionStorage.removeItem(AD_KEY);
   if (!value) return null;

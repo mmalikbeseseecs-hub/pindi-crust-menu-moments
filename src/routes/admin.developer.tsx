@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePermissions } from "@/store/permissions";
-import { allModules, type ModuleId } from "@/lib/modules";
+import { allModules, hasModuleAccess, type ModuleId } from "@/lib/modules";
 import {
   type Profile,
   type StaffRole,
@@ -30,7 +30,10 @@ export const Route = createFileRoute("/admin/developer")({
       { title: "Developer Tools — PINDI CRUST Admin" },
       { name: "description", content: "Manage PINDI CRUST staff and module access." },
       { property: "og:title", content: "Developer Tools — PINDI CRUST Admin" },
-      { property: "og:description", content: "Staff and module access management for PINDI CRUST." },
+      {
+        property: "og:description",
+        content: "Staff and module access management for PINDI CRUST.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -168,7 +171,7 @@ function DeveloperPage() {
         <section className="rounded-2xl border border-border bg-card p-4 shadow-soft sm:p-5">
           <h2 className="font-display text-lg font-bold">Module visibility</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Choose which modules each role can see in the admin sidebar.
+            Customize the sidebar on this browser. These preferences cannot grant access.
           </p>
 
           <div className="mt-4 space-y-5">
@@ -180,7 +183,10 @@ function DeveloperPage() {
                 <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {allModules.map((mod) => {
                     const enabled = modulePermissions[r]?.includes(mod.id as ModuleId);
-                    const locked = r !== "developer" && mod.id === "developer";
+                    const locked =
+                      !hasModuleAccess(r, mod.id) ||
+                      mod.id === "developer" ||
+                      mod.id === "dashboard";
                     return (
                       <button
                         key={mod.id}
@@ -193,7 +199,7 @@ function DeveloperPage() {
                             : "border-border bg-background text-muted-foreground hover:text-foreground",
                           locked && "cursor-not-allowed opacity-50",
                         )}
-                        title={locked ? "Developer Tools is always developer-only" : mod.label}
+                        title={locked ? "Fixed by the role policy" : mod.label}
                       >
                         {mod.label}
                       </button>
