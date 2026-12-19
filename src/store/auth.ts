@@ -57,20 +57,41 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
   init: () => {
     // No backend → stay a guest. There is no session to restore or listen to.
-    if (!isBackendConfigured) { get()._applyProfile(null); return () => {}; }
+    if (!isBackendConfigured) {
+      get()._applyProfile(null);
+      return () => {};
+    }
 
-    const refresh = () => fetchMyProfile()
-      .then((profile) => get()._applyProfile(profile))
-      .catch(() => get()._applyProfile(null));
-    const { data: subscription } = db().auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") { get()._applyProfile(null); return; }
-      if (event === "SIGNED_IN" || event === "USER_UPDATED") {
-        setTimeout(() => { void refresh(); }, 0);
+    // An earlier profile request must never restore a user after sign-out,
+    // account switching, or the provider being unmounted.
+    let revision = 0;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async (request: number) => {
+      const profile = await fetchMyProfile().catch(() => null);
+      if (request === revision) get()._applyProfile(profile);
+    };
+    const { data: subscription } = db().auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        revision++;
+        clearTimeout(pending);
+        get()._applyProfile(null);
+        return;
+      }
+      if (event === "SIGNED_IN" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") {
+        const request = ++revision;
+        clearTimeout(pending);
+        if (session?.user.id !== get().userId) set({ ...guestState, isLoading: true });
+        // Leave Supabase's auth callback before requesting the new profile.
+        pending = setTimeout(() => void refresh(request), 0);
       }
     });
-    void refresh();
+    void refresh(++revision);
 
-    return () => subscription.subscription.unsubscribe();
+    return () => {
+      revision++;
+      clearTimeout(pending);
+      subscription.subscription.unsubscribe();
+    };
   },
 
   signOut: async () => {
