@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -149,7 +150,14 @@ export function AdminShell({
   // Preview mode shows every module for layout review only — it is not a role and grants nothing.
   const role = preview ? "developer" : auth.role;
   const name = preview ? "Preview" : auth.name;
-  const signOut = preview ? () => setAdminPreview(false) : auth.signOut;
+  const signOut = async () => {
+    if (preview) return setAdminPreview(false);
+    try {
+      await auth.signOut();
+    } catch {
+      toast.error("Couldn't sign out. Please try again.");
+    }
+  };
   const mode = useThemeStore((s) => s.mode);
   const toggleMode = useThemeStore((s) => s.toggleMode);
   const modulePermissions = usePermissions((s) => s.modulePermissions);

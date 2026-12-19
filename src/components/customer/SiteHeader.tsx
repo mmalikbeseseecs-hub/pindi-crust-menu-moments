@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -243,9 +244,13 @@ export function SiteHeader() {
                   <Button
                     variant="outline"
                     className="w-full"
-                    onClick={() => {
-                      signOut();
-                      setOpen(false);
+                    onClick={async () => {
+                      try {
+                        await signOut();
+                        setOpen(false);
+                      } catch {
+                        toast.error("Couldn't sign out. Please try again.");
+                      }
                     }}
                   >
                     <LogOut /> Log out

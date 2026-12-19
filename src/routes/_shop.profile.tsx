@@ -72,6 +72,11 @@ const quickLinks = [
 ] as const;
 
 function ProfilePage() {
+  const userId = useAuth((s) => s.userId);
+  return <ProfileContent key={userId ?? "guest"} />;
+}
+
+function ProfileContent() {
   const hydrated = useHydrated();
   const { name, email, role, userId, isLoading: authLoading, signOut } = useAuth();
   const navigate = useNavigate();
@@ -100,6 +105,7 @@ function ProfilePage() {
   const save = useMutation({
     mutationFn: (values: FormValues) => updateMyProfile({ name: values.name, phone: values.phone }),
     onSuccess: (updated) => {
+      if (updated.id !== userId || useAuth.getState().userId !== userId) return;
       // Keep the header/account name in sync without a reload.
       useAuth.getState()._applyProfile(updated);
       queryClient.setQueryData(["me", userId], updated);
@@ -294,8 +300,13 @@ function ProfilePage() {
           <Button
             variant="outline"
             className="w-full"
-            onClick={() => {
-              signOut();
+            onClick={async () => {
+              try {
+                await signOut();
+              } catch (err) {
+                toast.error(errorMessage(err, "Couldn't sign out. Please try again."));
+                return;
+              }
               toast.success("Signed out");
               navigate({ to: "/" });
             }}

@@ -1,3 +1,4 @@
+import { useAuth } from "@/store/auth";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ReceiptText } from "lucide-react";
@@ -30,14 +31,16 @@ export const Route = createFileRoute("/_shop/receipt")({
 function ReceiptPage() {
   const { orderId } = Route.useSearch();
 
+  const { userId, role, isLoading: authLoading } = useAuth();
   // Only the order's owner (or staff) gets a result: see track_order in the database.
   const { data: order, isLoading } = useQuery({
-    queryKey: ["track", orderId, undefined],
+    queryKey: ["track", orderId, userId, role],
     queryFn: () => trackOrder(orderId!),
-    enabled: !!orderId,
+    enabled: !!orderId && !!userId && !authLoading,
+    gcTime: 0,
   });
 
-  if (isLoading) {
+  if (authLoading || isLoading) {
     return (
       <div className="mx-auto max-w-xs px-4 py-10">
         <Skeleton className="h-96 w-full" />
@@ -45,7 +48,7 @@ function ReceiptPage() {
     );
   }
 
-  if (!orderId || !order) {
+  if (!userId || !orderId || !order) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
         <EmptyState

@@ -56,15 +56,21 @@ export const Route = createFileRoute("/_shop/track")({
 });
 
 function TrackPage() {
+  const userId = useAuth((s) => s.userId);
+  return <TrackContent key={userId ?? "guest"} />;
+}
+
+function TrackContent() {
   const storeInfo = useStoreInfo();
   const { orderId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const userId = useAuth((s) => s.userId);
+  const role = useAuth((s) => s.role);
   const authLoading = useAuth((s) => s.isLoading);
 
   // Guests prove ownership with the phone number the order was placed with.
   // It is kept in component state only, never in the URL.
-  const [guestPhone, setGuestPhone] = useState<string | undefined>();
+  const [lookup, setLookup] = useState<{ id: string; phone: string; attempt: string }>();
   const [orderInput, setOrderInput] = useState(orderId ?? "");
   const [phoneInput, setPhoneInput] = useState("");
 
@@ -77,32 +83,42 @@ function TrackPage() {
   const latestActive = mine.find((o) => !finished.includes(o.status)) ?? mine[0];
   const targetId = orderId ?? latestActive?.id;
 
+  const guest = !userId && lookup?.id === targetId ? lookup : undefined;
   const {
     data: order,
     isLoading: orderLoading,
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["track", targetId, guestPhone],
-    queryFn: () => targetId ? trackOrder(targetId, guestPhone) : Promise.resolve(null),
-    enabled: !!targetId,
+    queryKey: ["track", targetId, userId, role, guest?.attempt],
+    queryFn: () => (targetId ? trackOrder(targetId, guest?.phone) : Promise.resolve(null)),
+    enabled: !authLoading && !!targetId && (!!userId || !!guest?.phone),
+    gcTime: 0,
     // Poll while the order is still moving; stop once it's delivered or cancelled.
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status && finished.includes(status) ? false : 8000;
+      return !status || finished.includes(status) ? false : 8000;
     },
   });
 
   useEffect(() => {
     if (!userId || !targetId) return;
-    return subscribeToOrders(() => { void refetch(); });
+    return subscribeToOrders(() => {
+      void refetch();
+    });
   }, [userId, targetId, refetch]);
 
   function submitLookup(e: React.FormEvent) {
     e.preventDefault();
     const id = orderInput.trim().toUpperCase();
     if (!id) return;
-    setGuestPhone(phoneInput.trim() || undefined);
+    if (userId && id === targetId) {
+      void refetch();
+      return;
+    }
+    if (!userId) {
+      setLookup({ id, phone: phoneInput.trim(), attempt: crypto.randomUUID() });
+    }
     navigate({ to: ".", search: { orderId: id } });
   }
 
@@ -117,7 +133,7 @@ function TrackPage() {
   }
 
   if (!targetId || isError || !order) {
-    const notFound = !!targetId;
+    const notFound = !!targetId && (!!userId || !!guest);
     return (
       <div className="mx-auto max-w-lg px-4 py-10 sm:py-16">
         <EmptyState
@@ -153,6 +169,7 @@ function TrackPage() {
               <Label htmlFor="track-phone">Phone number</Label>
               <Input
                 id="track-phone"
+                required
                 className="mt-1.5"
                 placeholder="+92 300 1234567"
                 inputMode="tel"
@@ -232,9 +249,16 @@ function TrackPage() {
       </div>
 
       {/* Timeline */}
-      {order.payment !== "cod" && <div role="status" className="mt-5 border-l-4 border-primary bg-primary-soft p-4 text-sm font-semibold">
-        {order.paymentStatus === "verified" ? "The admin has verified your online payment." : "Online payment pending admin verification."}
-      </div>}
+      {order.payment !== "cod" && (
+        <div
+          role="status"
+          className="mt-5 border-l-4 border-primary bg-primary-soft p-4 text-sm font-semibold"
+        >
+          {order.paymentStatus === "verified"
+            ? "The admin has verified your online payment."
+            : "Online payment pending admin verification."}
+        </div>
+      )}
       {!cancelled && (
         <div className="mt-8 space-y-0">
           {steps.map((s, i) => {

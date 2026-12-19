@@ -71,6 +71,11 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 function AddressesPage() {
+  const userId = useAuth((s) => s.userId);
+  return <AddressesContent key={userId ?? "guest"} />;
+}
+
+function AddressesContent() {
   const { role, isLoading: authLoading } = useAuth();
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [loading, setLoading] = useState(true);

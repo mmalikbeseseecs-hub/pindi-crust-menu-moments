@@ -5,7 +5,12 @@ import { Bell, BellRing, CheckCheck, Gift, Megaphone, Star, Truck } from "lucide
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/shared/Primitives";
-import { type Notification, fetchNotifications, markAllNotificationsRead, subscribeToNotifications } from "@/lib/api";
+import {
+  type Notification,
+  fetchNotifications,
+  markAllNotificationsRead,
+  subscribeToNotifications,
+} from "@/lib/api";
 import { useAuth } from "@/store/auth";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +32,11 @@ export const Route = createFileRoute("/_shop/notifications")({
 const iconMap = { order: Truck, promo: Gift, review: Star, news: Megaphone };
 
 function NotificationsPage() {
+  const userId = useAuth((s) => s.userId);
+  return <NotificationsContent key={userId ?? "guest"} />;
+}
+
+function NotificationsContent() {
   const { role, isLoading: authLoading } = useAuth();
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,13 +50,25 @@ function NotificationsPage() {
       return;
     }
     let alive = true;
-    const refresh = () => fetchNotifications()
-      .then(data => { if (alive) setItems(data); })
-      .catch(() => { if (alive) toast.error("Couldn't load your notifications"); })
-      .finally(() => { if (alive) setLoading(false); });
+    const refresh = () =>
+      fetchNotifications()
+        .then((data) => {
+          if (alive) setItems(data);
+        })
+        .catch(() => {
+          if (alive) toast.error("Couldn't load your notifications");
+        })
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
     void refresh();
-    const unsubscribe = subscribeToNotifications(() => { void refresh(); });
-    return () => { alive = false; unsubscribe(); };
+    const unsubscribe = subscribeToNotifications(() => {
+      void refresh();
+    });
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
   }, [authLoading, signedIn]);
 
   const today = items.filter(
@@ -55,9 +77,9 @@ function NotificationsPage() {
   const earlier = items.filter((n) => !today.includes(n));
 
   const markAllRead = async () => {
-    setItems((prev) => prev.map((n) => ({ ...n, unread: false })));
     try {
       await markAllNotificationsRead();
+      setItems((prev) => prev.map((n) => ({ ...n, unread: false })));
     } catch {
       toast.error("Couldn't sync read status — try again");
     }
