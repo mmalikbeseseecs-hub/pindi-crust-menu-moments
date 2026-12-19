@@ -26,7 +26,7 @@ export function isBackendNotConfigured(err: unknown): err is BackendNotConfigure
 }
 
 /** Returns the Supabase client, or throws BackendNotConfiguredError when no backend is set up. */
-export function db(): SupabaseClient {
+export function db(): SupabaseClient & Pick<typeof supabase, "publicAuthSettings"> {
   if (!isBackendConfigured) throw new BackendNotConfiguredError();
   return supabase;
 }

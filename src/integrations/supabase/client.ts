@@ -70,10 +70,9 @@ function createSupabaseClient() {
     throw new Error(message);
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    global: {
-      fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY),
-    },
+  const request = createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const client = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: request },
     auth: {
       // Browser keeps the session in localStorage; the server never persists one.
       storage: typeof window !== "undefined" ? window.localStorage : undefined,
@@ -84,6 +83,12 @@ function createSupabaseClient() {
       flowType: "pkce",
       detectSessionInUrl: true,
     },
+  });
+
+  // The Auth SDK has no public settings method. Use the same URL and API-key transport.
+  return Object.assign(client, {
+    publicAuthSettings: (signal?: AbortSignal) =>
+      request(`${SUPABASE_URL.replace(/\/+$/, "")}/auth/v1/settings`, { signal: signal ?? null }),
   });
 }
 

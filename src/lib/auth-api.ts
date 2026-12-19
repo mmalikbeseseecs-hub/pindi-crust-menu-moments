@@ -1,5 +1,14 @@
 import { db, isBackendConfigured, type DbRow } from "./supabaseClient";
 
+/** Supabase Auth exposes enabled providers through its public settings endpoint. */
+export async function googleSignInEnabled(signal?: AbortSignal): Promise<boolean> {
+  if (!isBackendConfigured) return false;
+  const response = await db().publicAuthSettings(signal);
+  if (!response.ok) return false;
+  const settings = await response.json();
+  return settings?.external?.google === true;
+}
+
 // ============================================================
 // Auth & Profiles
 //

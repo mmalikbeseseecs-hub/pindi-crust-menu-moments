@@ -9,11 +9,13 @@ import {
   fetchSiteSettings,
 } from "@/lib/api";
 import { isBackendConfigured } from "@/lib/supabaseClient";
+import { googleSignInEnabled } from "@/lib/auth-api";
 
 it.runIf(process.env["RUN_SUPABASE_SMOKE"] === "1")(
   "loads the public menu and published settings through the application API",
   async () => {
     expect(isBackendConfigured).toBe(true);
+    expect(typeof (await googleSignInEnabled())).toBe("boolean");
     const [settings, ...collections] = await Promise.all([
       fetchSiteSettings(),
       fetchCategories(),
