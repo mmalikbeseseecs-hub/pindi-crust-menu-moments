@@ -18,11 +18,16 @@ it.each([
   vi.stubEnv("VITE_SUPABASE_URL", " https://example.supabase.co ");
   vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", key);
   vi.stubEnv("VITE_SUPABASE_ANON_KEY", anon);
-  const { db, isBackendConfigured, BackendNotConfiguredError } = await import("@/lib/supabaseClient");
+  const { db, isBackendConfigured, BackendNotConfiguredError } =
+    await import("@/lib/supabaseClient");
   expect(isBackendConfigured).toBe(Boolean(expected));
   if (!expected) expect(db).toThrow(BackendNotConfiguredError);
   else {
     expect(db().auth).toBeDefined();
-    expect(createClient).toHaveBeenCalledWith("https://example.supabase.co", expected, expect.any(Object));
+    expect(createClient).toHaveBeenCalledWith(
+      "https://example.supabase.co",
+      expected,
+      expect.any(Object),
+    );
   }
 });

@@ -31,8 +31,7 @@ import { Fragment, type ReactNode } from "react";
 export const Route = createFileRoute("/_shop/")({
   head: ({ matches }) => {
     // SEO title/description published from Admin → Settings → Brand (root loader).
-    const root = matches.find((m) => m.routeId === "__root__")?.loaderData as
-      { siteSettings?: SiteSettingsData | null } | undefined;
+    const root = matches[0]?.loaderData as { siteSettings?: SiteSettingsData | null } | undefined;
     const brand = resolveBrand(root?.siteSettings?.brand);
     return {
       meta: [

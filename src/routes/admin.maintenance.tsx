@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { errorMessage, saveMaintenanceSettings } from "@/lib/api";
-import { DraftNotice } from "@/components/shared/BackendNotice";
+import { DraftNotice, QueryErrorState } from "@/components/shared/BackendNotice";
 import { AlertTriangle, Clock, Power, Save, Wrench } from "lucide-react";
 import { AdminPage } from "@/components/admin/AdminShell";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { useThemeStore } from "@/store/theme";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { siteSettingsQuery } from "@/lib/site-settings";
+import { isBackendConfigured } from "@/lib/supabaseClient";
+import type { MaintenanceSettings } from "@/lib/api";
 import { useAuth } from "@/store/auth";
 
 export const Route = createFileRoute("/admin/maintenance")({
@@ -31,15 +34,30 @@ export const Route = createFileRoute("/admin/maintenance")({
 });
 
 function MaintenancePage() {
-  const maintenance = useThemeStore((s) => s.maintenanceMode);
-  const setMaintenance = useThemeStore((s) => s.setMaintenanceMode);
+  const settings = useQuery(siteSettingsQuery);
+  const client = useQueryClient();
   const isManager = useAuth((s) => s.role) === "manager";
-  const [message, setMessage] = useState("");
+  const [draft, setDraft] = useState<Partial<MaintenanceSettings>>({});
   const [saving, setSaving] = useState(false);
-  const [pauseOrders, setPauseOrders] = useState(true);
-  const [pausePos, setPausePos] = useState(false);
-  const [eta, setEta] = useState("");
-
+  if (settings.isPending || settings.isError) {
+    return (
+      <AdminPage title="Maintenance Mode">
+        {settings.isPending ? (
+          "Loading settings…"
+        ) : (
+          <QueryErrorState
+            error={settings.error}
+            label="maintenance settings"
+            onRetry={() => void settings.refetch()}
+          />
+        )}
+      </AdminPage>
+    );
+  }
+  const published = settings.data.maintenance;
+  const maintenance = draft.enabled ?? published?.enabled ?? false;
+  const eta = draft.eta ?? published?.eta ?? "";
+  const message = draft.message ?? published?.message ?? "";
   const save = async () => {
     if (maintenance && message.trim().length < 10) {
       toast.error("Write a customer notice of at least 10 characters");
@@ -52,6 +70,8 @@ function MaintenancePage() {
         message: message.trim(),
         eta: eta.trim(),
       });
+      await client.invalidateQueries({ queryKey: siteSettingsQuery.queryKey });
+      setDraft({});
       toast.success("Maintenance settings saved");
     } catch (err) {
       toast.error(errorMessage(err));
@@ -65,7 +85,12 @@ function MaintenancePage() {
       title="Maintenance Mode"
       subtitle="Pause the storefront gracefully without taking the site down."
       action={
-        <Button variant="hero" className="gap-1.5" disabled={isManager || saving} onClick={save}>
+        <Button
+          variant="hero"
+          className="gap-1.5"
+          disabled={isManager || saving || !isBackendConfigured}
+          onClick={save}
+        >
           <Save className="size-4" /> Save
         </Button>
       }
@@ -80,7 +105,8 @@ function MaintenancePage() {
           </span>
           <div className="min-w-0">
             <h2 className="font-display truncate text-lg font-bold">
-              {maintenance ? "Maintenance mode: ON (draft)" : "Maintenance mode: OFF (draft)"}
+              Maintenance mode {maintenance ? "ON" : "OFF"}
+              {Object.keys(draft).length > 0 && " (draft)"}
             </h2>
             <p className="text-xs text-muted-foreground text-pretty">
               {maintenance
@@ -90,9 +116,9 @@ function MaintenancePage() {
           </div>
           <Switch
             checked={maintenance}
-            disabled={isManager}
+            disabled={isManager || saving}
             aria-label="Toggle maintenance mode"
-            onCheckedChange={setMaintenance}
+            onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
           />
         </div>
       </section>
@@ -105,27 +131,9 @@ function MaintenancePage() {
             </span>
             <h2 className="font-display text-base font-bold">Scope</h2>
           </div>
-          <div className="mt-4 space-y-2">
-            {(
-              [
-                ["Pause online ordering", pauseOrders, setPauseOrders],
-                ["Pause in-store POS", pausePos, setPausePos],
-              ] as const
-            ).map(([label, value, set]) => (
-              <div
-                key={label}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3"
-              >
-                <p className="min-w-0 truncate text-sm font-semibold">{label}</p>
-                <Switch
-                  checked={value}
-                  onCheckedChange={set}
-                  disabled={isManager}
-                  aria-label={label}
-                />
-              </div>
-            ))}
-          </div>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Maintenance pauses online ordering for customers. Staff can still use the point of sale.
+          </p>
           <div className="mt-4 space-y-1.5">
             <Label htmlFor="eta" className="flex items-center gap-1.5">
               <Clock className="size-3.5" /> Expected return time
@@ -134,8 +142,8 @@ function MaintenancePage() {
               id="eta"
               placeholder="e.g. 11:00 AM"
               value={eta}
-              onChange={(e) => setEta(e.target.value)}
-              disabled={isManager}
+              onChange={(e) => setDraft({ ...draft, eta: e.target.value })}
+              disabled={isManager || saving}
             />
           </div>
         </section>
@@ -151,8 +159,8 @@ function MaintenancePage() {
             className="mt-4"
             rows={4}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            disabled={isManager}
+            onChange={(e) => setDraft({ ...draft, message: e.target.value })}
+            disabled={isManager || saving}
             placeholder="e.g. We're briefly offline — online ordering returns shortly."
             aria-label="Maintenance notice message"
           />

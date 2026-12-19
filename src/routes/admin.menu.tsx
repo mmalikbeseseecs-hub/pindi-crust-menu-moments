@@ -1,3 +1,4 @@
+import { sizesError } from "@/lib/sizes";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -81,6 +82,7 @@ type Draft = {
   name: string;
   categoryId: string;
   price: string;
+  sizes: { id?: string; name: string; price: string }[];
   oldPrice: string;
   image: string;
   short: string;
@@ -90,11 +92,18 @@ type Draft = {
   available: boolean;
 };
 
+function draftPrice(draft: Draft) {
+  return draft.sizes.length
+    ? Math.min(...draft.sizes.map((size) => Number(size.price)))
+    : Number(draft.price);
+}
+
 const emptyDraft: Draft = {
   id: null,
   name: "",
   categoryId: "",
   price: "",
+  sizes: [],
   oldPrice: "",
   image: "",
   short: "",
@@ -110,6 +119,7 @@ function toDraft(p: Product): Draft {
     name: p.name,
     categoryId: p.categoryId,
     price: String(p.price),
+    sizes: p.sizes.map((size) => ({ ...size, price: String(size.price) })),
     oldPrice: p.oldPrice ? String(p.oldPrice) : "",
     image: p.image,
     short: p.short,
@@ -161,7 +171,8 @@ function MenuPage() {
       const input = {
         name: d.name,
         categoryId: d.categoryId,
-        price: Number(d.price),
+        price: draftPrice(d),
+        sizes: d.sizes.map((size) => ({ ...size, price: Number(size.price) })),
         oldPrice: d.oldPrice ? Number(d.oldPrice) : null,
         image: d.image,
         short: d.short,
@@ -232,7 +243,9 @@ function MenuPage() {
 
   function saveItem() {
     if (!editing) return;
-    const price = Number(editing.price);
+    const sizeError = sizesError(editing.sizes);
+    if (sizeError) return void toast.error(sizeError);
+    const price = draftPrice(editing);
     const oldPrice = editing.oldPrice ? Number(editing.oldPrice) : 0;
     if (!editing.name.trim()) return void toast.error("Item name is required");
     if (!editing.categoryId) return void toast.error("Choose a category");
@@ -541,17 +554,84 @@ function MenuPage() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="item-price">Price (PKR)</Label>
+                <Label htmlFor="item-price">
+                  {editing.sizes.length ? "Starting price" : "Price"} (PKR)
+                </Label>
                 <Input
                   id="item-price"
                   type="number"
                   min={0}
-                  value={editing.price}
+                  disabled={editing.sizes.length > 0}
+                  value={editing.sizes.length ? draftPrice(editing) || "" : editing.price}
                   onChange={(e) => setEditing({ ...editing, price: e.target.value })}
                   className="mt-1.5"
                 />
               </div>
               <div className="sm:col-span-2">
+                <div className="mb-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Sizes and prices (PKR)</span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setEditing({
+                          ...editing,
+                          sizes: [
+                            ...editing.sizes,
+                            { name: "", price: editing.sizes.length ? "" : editing.price },
+                          ],
+                        })
+                      }
+                    >
+                      Add size
+                    </Button>
+                  </div>
+                  {editing.sizes.map((size, i) => (
+                    <div className="flex gap-2" key={size.id ?? i}>
+                      <Input
+                        aria-label={`Size ${i + 1} name`}
+                        placeholder="Medium"
+                        maxLength={40}
+                        value={size.name}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            sizes: editing.sizes.map((s, j) =>
+                              i === j ? { ...s, name: e.target.value } : s,
+                            ),
+                          })
+                        }
+                      />
+                      <Input
+                        aria-label={`Size ${i + 1} price`}
+                        type="number"
+                        min={0}
+                        placeholder="PKR"
+                        value={size.price}
+                        onChange={(e) =>
+                          setEditing({
+                            ...editing,
+                            sizes: editing.sizes.map((s, j) =>
+                              i === j ? { ...s, price: e.target.value } : s,
+                            ),
+                          })
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={`Remove size ${i + 1}`}
+                        onClick={() =>
+                          setEditing({ ...editing, sizes: editing.sizes.filter((_, j) => j !== i) })
+                        }
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
                 <Label htmlFor="item-old-price">Old price (optional, for discounts)</Label>
                 <Input
                   id="item-old-price"
